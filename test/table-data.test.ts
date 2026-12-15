@@ -15,14 +15,13 @@ describe("/api/table-data", () => {
     ids = await resetReadings(READINGS);
   });
 
-  it("returns the newest rows first with Azure's keys, in table order, and default limit", async () => {
+  it("returns the newest rows first with every column, in table order, and default limit", async () => {
     const { status, body } = await apiJson("/api/table-data");
     expect(status).toBe(200);
     expect(body.pagination).toEqual({ total_rows: 5, limit: 100, offset: 0, next_offset: null });
     expect(body.data.map((row: any) => row.id)).toEqual([ids[4], ids[3], ids[2], ids[1], ids[0]]);
     expect(Object.keys(body.data[0])).toEqual(["flag_type", "date_time", "id"]);
-    // Python's isoformat() of the naive UTC datetime: no offset suffix.
-    expect(body.data[0]).toEqual({ flag_type: "Red Over Purple Flag", date_time: "2025-03-01T12:00:01", id: ids[4] });
+    expect(body.data[0]).toEqual({ flag_type: "Red Over Purple Flag", date_time: "2025-03-01T12:00:01Z", id: ids[4] });
   });
 
   it("pages with limit and offset", async () => {

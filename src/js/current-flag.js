@@ -1,6 +1,6 @@
 import { API, BEACH_TIME_ZONE } from "./config.js";
 import { apiGet } from "./api.js";
-import { DateTime, formatDate, formatDateTime, formatTime } from "./dates.js";
+import { DateTime, beachDayRange, formatDate, formatDateTime, formatTime } from "./dates.js";
 import { h, statNode } from "./dom.js";
 import { getFlagMeta, removeFlagClasses, severityLabel } from "./flags.js";
 import { formatNumber, isNumber, sum } from "./format.js";
@@ -53,7 +53,7 @@ async function refreshCurrentConditions() {
   const today = now.toISODate();
 
   try {
-    const weather = await apiGet(API.weatherData, { date: today });
+    const weather = await apiGet(API.weatherData, beachDayRange(today));
     const hourly = weather.hourly_data || [];
     const current = nearestTimedRow(hourly, now);
     const marine = nearestTimedRow(weather.marine_data || [], now);
@@ -70,7 +70,7 @@ async function refreshCurrentConditions() {
 
 function nearestTimedRow(rows, target) {
   return rows
-    .map((row) => ({ row, time: DateTime.fromISO(row.time, { setZone: true }).setZone(BEACH_TIME_ZONE) }))
+    .map((row) => ({ row, time: DateTime.fromISO(row.time, { zone: "utc" }) }))
     .filter((entry) => entry.time.isValid)
     .sort((a, b) => Math.abs(a.time.diff(target).as("minutes")) - Math.abs(b.time.diff(target).as("minutes")))[0]?.row;
 }

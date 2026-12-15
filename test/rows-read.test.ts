@@ -11,8 +11,8 @@ const D1_FREE_ROWS_READ_PER_DAY = 5_000_000;
 // The API calls the frontend makes. Weather calls read no D1 rows and are left out.
 const VISITS: Record<string, string[]> = {
   "Page load (current flag + calendar)": ["/api/table-data?limit=1&offset=0", "/api/flag-history"],
-  "Charts tab": ["/api/flag-distribution", "/api/all-time-flag-distribution", "/api/flag-history"],
-  "Select a day": ["/api/flags-by-day?date=2026-12-14"],
+  "Charts tab": ["/api/flag-history"],
+  "Select a day": ["/api/readings?from=2026-12-14T06:00:00Z&to=2026-12-15T06:00:00Z"],
   "Raw data, first two pages": ["/api/table-data?limit=25&offset=0", "/api/table-data?limit=25&offset=25"],
 };
 

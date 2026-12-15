@@ -1,7 +1,7 @@
-import { monthOfYearMix, monthlyHazardBuckets, weekdayTimeBuckets } from "./analytics.js";
-import { apiGet, loadHistory } from "./api.js";
+import { flagCounts, monthOfYearMix, monthlyHazardBuckets, recentMonthCounts, weekdayTimeBuckets } from "./analytics.js";
+import { loadHistory } from "./api.js";
 import { compactLegend, destroyChart, isCompact, lineSeries, renderChart, tickFont } from "./charts.js";
-import { API, DATA_START_DATE } from "./config.js";
+import { DATA_START_DATE } from "./config.js";
 import { formatDate } from "./dates.js";
 import { emptyNode, hideError, showError, summaryCard } from "./dom.js";
 import { FLAGS, countForFlag, getFlagMeta, mostCommonFlag, orderedFlagsFrom, totalCount } from "./flags.js";
@@ -18,16 +18,14 @@ const allTimeChart = document.getElementById("allTimeBarChart");
 
 const NO_HISTORY = "No historical flag records are available.";
 const percent = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
-const recentMonths = (payload) => [payload.month3, payload.month2, payload.month1].filter(Boolean);
 
+// Every chart works from the same history, in beach time, so month edges and
+// daylight-saving changes are handled in one place (dates.js).
 export async function refreshCharts() {
   try {
-    const [recent, allTime, history] = await Promise.all([
-      apiGet(API.flagDistribution),
-      apiGet(API.allTimeFlagDistribution),
-      loadHistory(),
-    ]);
-    const totals = allTime.data || [];
+    const history = await loadHistory();
+    const recent = recentMonthCounts(history);
+    const totals = flagCounts(history);
 
     renderRibbon(history);
     renderHazardTrend(history);
@@ -166,8 +164,7 @@ function renderTypicalYear(history) {
   });
 }
 
-function renderRecentMonths(payload) {
-  const months = recentMonths(payload);
+function renderRecentMonths(months) {
   const flags = orderedFlagsFrom(months.flatMap((month) => month.data || []));
 
   renderChart("monthlyTrend", monthlyTrendChart, {
@@ -235,7 +232,7 @@ function renderAllTime(data) {
 }
 
 function renderInsights(recent, allTime, history) {
-  const latest = recentMonths(recent).pop();
+  const latest = recent.at(-1);
   const latestMostCommon = latest?.data?.length ? mostCommonFlag(latest.data) : null;
   const total = totalCount(allTime);
   const highHazard = totalCount(allTime.filter((item) => getFlagMeta(item.flag_type).severity >= FLAGS["red flag"].severity));

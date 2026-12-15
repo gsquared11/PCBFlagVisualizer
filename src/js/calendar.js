@@ -8,9 +8,11 @@ import { getFlagMeta, mostSevereFlag, summarizeFlags } from "./flags.js";
 const grid = document.getElementById("calendar-grid");
 const title = document.querySelector(".calendar-title");
 
+// Opens on the current month at the beach, whatever the visitor's own time zone.
+const beachNow = DateTime.now().setZone(BEACH_TIME_ZONE);
 const state = {
-  month: new Date().getMonth(),
-  year: new Date().getFullYear(),
+  month: beachNow.month - 1,
+  year: beachNow.year,
   selectedDate: null,
   onSelect: () => {},
 };

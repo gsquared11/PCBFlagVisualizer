@@ -6,7 +6,7 @@ See the website here: <https://pcb.gsquared.dev>
 
 Data collection is handled by [PCBFlagScraper](https://github.com/gsquared11/PCBFlagScraper). Consistent flag data collection for this viewer starts on February 28, 2025.
 
-> **Moving to Cloudflare.** The app is being ported from Azure Static Web Apps and Azure SQL to a Cloudflare Worker backed by D1. The Worker in `worker/` serves the same `src/` frontend and the same API routes. Until the owner cuts over, the live site is the Azure app in `src/` and `api/` at <https://pcbflags.gsquared.dev>. At cutover that old host redirects permanently to <https://pcb.gsquared.dev>, keeping the path and query. See [Deploying to Cloudflare](#deploying-to-cloudflare).
+> **Moving to Cloudflare.** The app is being ported from Azure Static Web Apps and Azure SQL to a Cloudflare Worker backed by D1. The Worker in `worker/` serves the `src/` frontend and a UTC-only API. Until the owner cuts over, the live site is the Azure app at <https://pcbflags.gsquared.dev>, frozen at its last deployment: the frontend here no longer works with the old Python API, so the Azure deploy workflow has been removed. At cutover that old host redirects permanently to <https://pcb.gsquared.dev>, keeping the path and query. See [Deploying to Cloudflare](#deploying-to-cloudflare) and [Legacy Azure app](#legacy-azure-app).
 
 ## Features
 
@@ -22,18 +22,18 @@ Data collection is handled by [PCBFlagScraper](https://github.com/gsquared11/PCB
 
 ## Technology Stack
 
-- **Frontend**: HTML, CSS, JavaScript ES modules, Chart.js, Luxon (`src/`, unchanged by the port)
+- **Frontend**: HTML, CSS, JavaScript ES modules, Chart.js, Luxon (`src/`). It shows every time in Panama City Beach time and turns local days and months into UTC ranges (`src/js/dates.js`).
 - **API**: a Cloudflare Worker in TypeScript (`worker/`) reading Cloudflare D1 (SQLite) through the `FLAGS` binding. Static files are served from Workers static assets.
 - **Weather Data**: Open-Meteo forecast, archive and marine APIs
 - **Deployment**: Cloudflare Workers (`gsquared-pcb`) on `pcb.gsquared.dev`. Terraform in the infra repository provisions the database and custom domain.
-- **Legacy, live until cutover**: Azure Static Web Apps with Python Azure Functions (`api/`) on Azure SQL. See [Legacy Azure app](#legacy-azure-app).
+- **Legacy, live until cutover and no longer deployed from here**: Azure Static Web Apps with Python Azure Functions (`api/`) on Azure SQL. See [Legacy Azure app](#legacy-azure-app).
 
 ## Data Notes
 
 - Flag data is collected from the public Panama City Beach flag page by my [PCBFlagScraper](https://github.com/gsquared11/PCBFlagScraper).
 - Charts and summaries are restricted to records on or after February 28, 2025 because earlier records were not collected consistently.
 - Readings are taken every four hours (every two hours before February 28, 2025), so flag changes shorter than that are not captured. Some periods have no readings at all, such as July 10–14 and August 27 to September 10, 2026; nothing fills them in. Stretch lengths in "When a flag goes up" skip any stretch interrupted by a gap of more than 12 hours in the readings.
-- Times are displayed in Panama City Beach local time and dynamically reflect CST or CDT.
+- Times are stored and served in UTC and displayed in Panama City Beach local time, as CST or CDT for each reading. A local day is 23 or 25 hours on daylight-saving days, and the two 1:30 AM readings of a fall-back night are shown as 1:30 AM CDT and 1:30 AM CST.
 - Open-Meteo weather and marine values are model estimates. Marine data is useful for context, but it should not be used for navigation or safety-critical decisions.
 
 ## Local Development
@@ -62,7 +62,7 @@ The gitignored `.env` file in the repository root belongs to the old Azure app. 
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Vitest inside the Workers runtime (`@cloudflare/vitest-plugin`) against a migrated, in-memory D1 for every route, plus Node tests for the config guard |
+| `npm test` | Vitest inside the Workers runtime (`@cloudflare/vitest-plugin`) against a migrated, in-memory D1 for every route, plus Node tests for the config guard and the frontend's time handling (`test/node/frontend-time.test.mjs`, with the Luxon version the page loads) |
 | `npm run typecheck` | TypeScript for the Worker and the tests |
 | `npm run check:worker` | Starts `wrangler dev` on port 8788 with a scratch database seeded from the generator, then checks the frontend, 404s and every route over HTTP. Add `-- --weather` to call Open-Meteo too. |
 | `npm run check` | Everything CI runs: typecheck, tests, deploy dry runs for both environments, the config guard and the HTTP smoke test |
@@ -75,12 +75,12 @@ The gitignored `.env` file in the repository root belongs to the old Azure app. 
 | Path | Contents |
 | --- | --- |
 | `src/` | The frontend, served as static assets (copied to `dist-cloudflare/` by `scripts/build-assets.mjs`) |
-| `worker/` | The API: routing and caching (`index.ts`), the flag routes (`flags.ts`), weather (`weather.ts`), US Central time (`time.ts`), D1 access (`db.ts`, `snapshot.ts`) |
+| `worker/` | The API: routing and caching (`index.ts`), the flag routes (`flags.ts`), weather (`weather.ts`), reading UTC times and ranges (`time.ts`), D1 access (`db.ts`, `snapshot.ts`) |
 | `migrations/` | Versioned D1 migrations. This repository owns the schema. |
 | `seed/` | The synthetic data generator. Generated SQL is ignored. |
 | `scripts/` | Seeding, importing an Azure export, the deploy config guard and the HTTP smoke test |
 | `test/` | Vitest suites, one per route group, plus `rows-read.test.ts` |
-| `api/` | The legacy Python Azure Functions API |
+| `api/` | The legacy Python Azure Functions API, kept for reference until Azure is retired |
 
 ## Database
 
@@ -98,43 +98,56 @@ The unique index on `date_time` serves every query: newest-first pages, day rang
 
 ## API
 
-All routes are `GET` and return JSON. Each takes the same query parameters, and returns the same shape, as the Azure Functions API it replaces.
+All routes are `GET` and return JSON. The API speaks UTC only:
+
+- Every time in a response is ISO 8601 UTC with whole seconds and a `Z`, as stored: `2025-03-09T08:00:00Z`.
+- Time ranges are requested as `from` and `to`, half-open (`from` included, `to` excluded). Each must be an ISO 8601 time with whole seconds and `Z` or an offset; Luxon's `.000` is accepted. The Worker normalizes them, so equivalent spellings share a cache entry.
+- The API never formats local time, never buckets by local day or month, and returns no `date`, `time` or `timezone` fields. The frontend does all of that in `src/js/dates.js`. For a local day it asks for that day's UTC range, for example `from=2025-11-02T05:00:00Z&to=2025-11-03T06:00:00Z` for the 25-hour 2 November 2025.
 
 | Route | Parameters | Response |
 | --- | --- | --- |
-| `/api/table-data` | `limit` (default 100, at most 1000), `offset` (default 0) | `{data: [{flag_type, date_time, id}], pagination: {total_rows, limit, offset, next_offset}}`, newest first. `date_time` is UTC without a suffix. |
-| `/api/flag-distribution` | none | `{month1, month2, month3}`, the three US Central calendar months before the current one |
-| `/api/all-time-flag-distribution` | none | Counts per flag since February 28, 2025, largest first |
-| `/api/flags-by-day` | `date` (`YYYY-MM-DD`; no date returns `[]`) | `[{time, timezone, flag_type, date_time}]` for that US Central day (23 or 25 hours on daylight-saving days) |
-| `/api/flag-history` | none | `[{date, time, timezone, flag_type}]`, every reading since February 28, 2025 in US Central time |
-| `/api/weather-data` | `date` (required) | `{date, source, summary, hourly_data, marine_data}` from Open-Meteo. `source` is `historical_weather` for dates more than five days ago, otherwise `forecast`. |
-| `/api/freshness` | none | **New.** The latest reading, its age in minutes, and `stale` (true after 300 minutes; the scraper runs every 240). Never cached. |
+| `/api/table-data` | `limit` (default 100, at most 1000), `offset` (default 0) | `{data: [{flag_type, date_time, id}], pagination: {total_rows, limit, offset, next_offset}}`, newest first |
+| `/api/flag-history` | none | `[{date_time, flag_type}]`, every reading since 2025-02-28T06:00:00Z (midnight CST), oldest first |
+| `/api/readings` | `from`, `to` (required; at most 31 days apart) | `[{date_time, flag_type}]` in the range, oldest first |
+| `/api/weather-data` | `from`, `to` (required; at most 7 days apart, from 1940 to 16 days ahead) | `{from, to, source, summary, hourly_data, marine_data}`. `hourly_data` and `marine_data` hold the hours in the range, each with a UTC `time`. `summary` (`weather_code`, `temp_max`, `temp_min`, `apparent_temp_max`, `apparent_temp_min`, `precipitation_sum`, `wind_max`, `wind_gust_max`, `wind_direction`) is computed from exactly those hours. `source` is `historical_weather` when the range ended more than five days ago, otherwise `forecast`. |
+| `/api/freshness` | none | The latest reading (`id`, `flag_type`, `date_time`), `checked_at`, its age in minutes, and `stale` (true after 300 minutes; the scraper runs every 240). Never cached. |
 
-### Differences from the Azure API
+The month and all-time counts on the Charts tab are computed in the browser from `/api/flag-history`, by local month, so they need no routes of their own.
 
-The frontend needs no changes for any of these.
+### Changes from the Azure API
 
-- **Errors.** Bad input returns `400` (Azure returned `500`), for example `limit=0`, `offset=-1`, `limit=abc` or an impossible date. Open-Meteo failures return `502`, and timeouts `504`. Unexpected errors return `500` with `{"error": "Internal error"}`, so internals never reach the client. Unknown routes return `404`; other methods return `405`.
-- **`table-data`.** `limit` is capped at 1000.
-- **Time zones.** `flag-distribution` uses US Central calendar months. Azure used the server's UTC clock, so the readings at 00:00 and 04:00 UTC on the first of each month were counted in the wrong month. Equal counts are ordered by flag name, so the response is stable.
-- **Weather hours.** Open-Meteo labels a whole response with the zone's offset at request time. On a date across a daylight-saving change from today, every hour was off by one in Azure. The Worker asks for Unix times and keeps exactly the hours of the requested US Central day: 23 or 25 on change days. `date` is echoed back normalized (`2025-3-9` becomes `2025-03-09`). The marine API ignores `current_velocity_unit`, so the request no longer sends it and the Worker converts the km/h it returns to mph itself.
-- **Retries.** Each Open-Meteo call times out after 6 seconds. It is tried once more after a timeout, a 429, a 5xx or a network error. If only the marine call fails, `marine_data` is `{}` and the weather still returns.
+The API is not compatible with the Azure Functions API, and the frontend in `src/` works only with this one.
+
+- **UTC only.** `table-data` times gain their `Z` (Azure returned UTC without a suffix). `flag-history` returns `date_time` instead of Central `date`, `time` and `timezone`.
+- **Routes.** `/api/flags-by-day?date=` became `/api/readings?from=&to=`. `/api/flag-distribution` and `/api/all-time-flag-distribution` were removed: the browser computes both from the history it already loads for the calendar, so the Charts tab now makes one request instead of three. The old paths return `404`.
+- **Month counts.** The last three months are now local calendar months. Azure grouped by UTC month, so the 00:00 and 04:00 UTC readings on the first of each month, which are the previous evening at the beach, were counted in the wrong month.
+- **Weather.** Open-Meteo labels a whole response with the zone's offset at request time, so for dates across a daylight-saving change from today, Azure's hours were one hour off and its daily summary covered the wrong 24 hours. The Worker asks for GMT Unix times and returns exactly the hours in the range, 23 or 25 on change days, with a summary computed from them. The marine API ignores `current_velocity_unit`, so the Worker converts the km/h it returns to mph itself.
+- **Errors.** Bad input returns `400` (Azure returned `500`), for example `limit=0`, `offset=-1`, a time without a zone or a reversed range. Open-Meteo failures return `502`, and timeouts `504`. Unexpected errors return `500` with `{"error": "Internal error"}`, so internals never reach the client. Unknown routes return `404`; other methods return `405`.
+- **Limits.** `table-data` caps `limit` at 1000; ranges are bounded as in the table.
+- **Retries.** Each Open-Meteo call times out after 6 seconds. It is tried once more after a timeout, a 429, a 5xx or a network error. If only the marine call fails, `marine_data` is empty and the weather still returns.
 - **Headers.** Data routes add `X-Data-Version`, `X-Data-Latest` (the newest reading's UTC time), `X-Cache`, `X-D1-Rows-Read` and `X-D1-Queries`. All API responses send `X-Robots-Tag: noindex`.
+
+### Frontend fixes in the same change
+
+- **Weather chart markers.** The flag markers were passed to Chart.js as `{x, y}` objects with `null` for hours without a reading, and Chart.js picks its parser from the first entry. If the day's first hour had no reading, the markers were silently dropped, which with the scraper's schedule was almost every day. If it had one, the chart threw and the page said weather was unavailable: on the live site, the 27 days from 2024-12-06 to 2025-02-09 with a reading at midnight CST. The series is now plain numbers or `null` per hour.
+- **Daylight-saving days.** Chart hours are matched by UTC hour, so the repeated hour of a fall-back day no longer overwrites the first, and its labels read `1AM CDT` and `1AM CST`. The two 1:30 AM readings of that night are kept apart everywhere, including the charts' flag stretches.
+- **Calendar.** It opens on the current month at the beach, not in the visitor's own time zone.
+- **Luxon** is pinned to 3.7.2, the version the Node tests use.
 
 ### Checked against Azure
 
-On 2026-12-15 the owner's export of all 4,264 rows was loaded into a scratch local database with `scripts/import-export.mjs`. The Worker's answers were then compared with the live Azure API's:
+On 2026-12-15 all 4,264 rows were loaded into a scratch local database with `scripts/import-export.mjs`. They were rebuilt from Azure's public `/api/table-data` pages, which return every column; the totals matched the owner's inventory. The Worker and the frontend's own code were then compared with the live Azure API:
 
 - **Identical:**
-  - `table-data`: first page, last page and key order;
-  - `flag-history` and `all-time-flag-distribution`;
-  - `flags-by-day` on 13 dates: the first manual runs, the data start, all four daylight-saving days, the backfilled period, a gap day and today;
-  - `weather-data` for a December date.
-- **`flag-distribution`** differs only by the 00:00 and 04:00 UTC readings at each month edge, as described above.
-- **`weather-data`** for 2026-06-15 has the same hour labels, but Azure's values sit one hour away from the Worker's: the Worker's hour *i*+1 equals Azure's hour *i*. This is the off-by-one Azure error described above.
-- **Errors:** the Worker returns `400` where Azure returned `500`, and Azure's `500` bodies include ODBC error text.
+  - `table-data`: the first page, a page from the end, and the newest row, once Azure's times gain their `Z`.
+  - The history as the browser shows it: all 3,829 readings since the data start, with the same local date, time and zone as Azure's `flag-history`.
+  - The browser's all-time counts and Azure's `all-time-flag-distribution`.
+  - `readings` over the local-day range against Azure's `flags-by-day` on 11 dates: the first manual runs, a day with a reading at midnight CST, the data start, all four daylight-saving days, the backfilled period, a gap day and today.
+  - Every hourly weather value, matched by instant, on 2026-12-01, 2026-06-15, the fall-back day 2025-11-02 and the spring-forward day 2026-03-08.
+- **Month counts** differ only by the 6 readings on the evenings of 30 September, 31 October and 30 November, as described above.
+- **Weather summaries** match on the December day, including the dominant wind direction. On the summer and change days they differ slightly, because Azure's covered the wrong hours.
 
-The unchanged frontend, served by the Worker with the real data, renders the current flag, the calendar (gaps show as empty days), charts, day views and the raw table without errors.
+The frontend, served by the Worker with these rows, renders the current flag and conditions, the calendar, every chart, day views (the 25-hour 1 November 2026 and a day with a midnight-CST reading included) and the raw table without errors.
 
 ## Caching, freshness and D1 usage
 
@@ -145,19 +158,19 @@ D1 Free allows 5,000,000 rows read and 100,000 rows written per day. The Worker 
 3. On a miss, every route is computed from one ordered read of `flag_data`. That read is shared by concurrent requests in the same isolate and cached in the data center for an hour.
 4. Weather responses are cached for 10 minutes (forecast) or a day (archive).
 
-Rows read per step, with the real 4,264 rows (measured on the rehearsal database) and with the synthetic seed (`npm run measure`):
+Rows read per step with the synthetic seed (`npm run measure`, 4,356 rows):
 
-| Step | Real data, cold | Synthetic (4,356 rows), cold | Warm (both) |
-| --- | ---: | ---: | ---: |
-| Page load (current flag and calendar) | 4,268 | 4,360 | 4 |
-| Charts tab | 6 | 6 | 6 |
-| Select a day | 2 | 2 | 2 |
-| Raw data, first two pages | 4 | 4 | 4 |
-| **Typical view (page load and charts)** | **4,274** | **4,366** | **10** |
+| Step | Cold | Warm |
+| --- | ---: | ---: |
+| Page load (current flag and calendar) | 4,360 | 4 |
+| Charts tab | 2 | 2 |
+| Select a day | 2 | 2 |
+| Raw data, first two pages | 4 | 4 |
+| **Typical view (page load and charts)** | **4,362** | **6** |
 
-"Cold" is the first visitor after a new reading. A cold view costs roughly the table size plus 10 rows; a warm view costs 10.
+"Cold" is the first visitor after a new reading. A cold view costs roughly the table size plus 6 rows; a warm view costs 6. With the real 4,264 rows, the cold page load read 4,268.
 
-Each data center reads the full table at most about 30 times a day: 6 new readings and up to 24 hourly expiries. At today's 4,264 rows that is about 128,000 rows per data center per day. At 10 data centers it is 1.3 million, about a quarter of the free allowance, with warm views adding 10 rows each. The table grows by about 2,200 rows a year.
+Each data center reads the full table at most about 30 times a day: 6 new readings and up to 24 hourly expiries. At today's 4,264 rows that is about 128,000 rows per data center per day. At 10 data centers it is 1.3 million, about a quarter of the free allowance, with warm views adding 6 rows each. The table grows by about 2,200 rows a year.
 
 The Cache API only works on custom domains. On `workers.dev` (the preview) it does nothing, so only the in-memory copy in each isolate saves reads there.
 
@@ -206,11 +219,13 @@ In order, each step approved by the owner:
    - Export again and load only the rows added since the first import: `--after-id <highest id in D1>`. Ids record insertion order, so this also catches late backfills.
    - Start the ported scraper against the same database.
 9. Terraform redirects `pcbflags.gsquared.dev` to `pcb.gsquared.dev` (301, path and query kept).
-10. Retire Azure: the Azure workflow, `api/` and the local `.env`.
+10. Retire Azure: the Static Web App and its Azure SQL database, the repository secret `AZURE_STATIC_WEB_APPS_API_TOKEN_AGREEABLE_SAND_0A8B27810`, `api/` and the local `.env`.
 
 ## Legacy Azure app
 
-Until cutover, <https://pcbflags.gsquared.dev> is served by Azure Static Web Apps; afterwards it redirects to <https://pcb.gsquared.dev>. `.github/workflows/azure-static-web-apps-agreeable-sand-0a8b27810.yml` deploys `src` as the frontend and `api` as the Python Azure Functions backend. It runs only when a change touches `src/` or `api/`, so Worker-only changes never deploy to Azure or open an Azure staging environment. The Static Web App needs `SQL_CONNECTION_STRING` in its application settings.
+Until cutover, <https://pcbflags.gsquared.dev> is served by Azure Static Web Apps; afterwards it redirects to <https://pcb.gsquared.dev>. The Static Web App needs `SQL_CONNECTION_STRING` in its application settings.
+
+The workflow that deployed it (`azure-static-web-apps-agreeable-sand-0a8b27810.yml`) was removed when the frontend moved to the UTC API. From then on `src/` only works with the Worker, so a deploy to Azure would break the live site. The Azure site keeps serving its last deployment, which reads the live Azure SQL data, until cutover. If it needs a fix before then, deploy from a commit before the removal.
 
 To run it locally you need Python 3.9+ and [Azure Functions Core Tools](https://learn.microsoft.com/en-us/azure/azure-functions/functions-run-local). The [Static Web Apps CLI](https://azure.github.io/static-web-apps-cli/) is optional.
 
@@ -225,10 +240,5 @@ Create `api/local.settings.json` with a `SQL_CONNECTION_STRING` setting. Then ru
 
 ## Notes
 
-- The frontend loads Luxon and Chart.js from a CDN and the Inter typeface from Google Fonts, so those must be reachable by clients.
+- The frontend loads Luxon 3.7.2 and Chart.js 3.9.1 from a CDN and the Inter typeface from Google Fonts, so those must be reachable by clients.
 - The frontend uses relative URLs only, so it works on `pcb.gsquared.dev`, on `pcbflags.gsquared.dev` and on the preview host.
-- **Known frontend issue, not changed here.** On the day view, the flag markers in the weather chart are passed to Chart.js as `{x, y}` objects, with `null` for hours that have no reading. Chart.js picks its parser from the first entry.
-  - If the day's first hour has no reading, the markers are silently dropped. With the scraper's schedule, that is almost every day.
-  - If that hour does have a reading, the chart throws and the page says weather is unavailable. That happens on the live site today for the 27 days between 2024-12-06 and 2025-02-09 that have a reading at 06:00 UTC, which is midnight CST. Locally the synthetic midnight readings show it on 2025-11-02 and 2025-11-03.
-
-  The fix, in `src/js/day.js`, is `data: hourly.map((row) => flagByHour.get(formatHourKey(row.time)) ?? null)`. It is left for a separate change, because changing `src/` redeploys the live Azure site.

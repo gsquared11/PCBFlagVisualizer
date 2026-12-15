@@ -1,21 +1,13 @@
-// /api/weather-data: Open-Meteo weather and marine context for one day.
+// /api/weather-data: Open-Meteo weather and marine context for a UTC range.
 //
-// Open-Meteo labels a whole response with one UTC offset (the zone's offset
-// at request time), so its local timestamps are an hour off for dates on the
-// other side of a DST change. This port asks for Unix timestamps, converts
-// them with the real Central offset and keeps exactly the hours of the
-// requested Central day: 23 on the spring change, 25 on the autumn change.
+// The frontend asks for the UTC range of one US Central day (23, 24 or 25
+// hours). Open-Meteo is asked for GMT Unix timestamps covering the UTC dates
+// of that range, the hours inside it are kept, and the summary is computed
+// from exactly those hours. Nothing depends on Open-Meteo's local days, which
+// it labels with a single offset and so gets wrong across a DST change.
 
 import { HttpError } from "./http";
-import {
-  BEACH_TIME_ZONE,
-  CalendarDate,
-  centralDayRange,
-  centralDaysBetween,
-  parseCalendarDate,
-  toCentral,
-  todayInCentral,
-} from "./time";
+import { TimeRange, formatInstant, parseRange } from "./time";
 
 const LATITUDE = 30.1766;
 const LONGITUDE = -85.8055;
@@ -24,8 +16,15 @@ export const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 export const ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive";
 export const MARINE_URL = "https://marine-api.open-meteo.com/v1/marine";
 
-/** Dates more than this many days back come from the historical archive. */
-const FORECAST_DAYS_BACK = 5;
+const DAY_MS = 86_400_000;
+/** The widest range answered. The frontend asks for one day. */
+export const MAX_WEATHER_SPAN_MS = 7 * DAY_MS;
+/** Ranges ending more than this long ago come from the historical archive. */
+const ARCHIVE_AFTER_MS = 5 * DAY_MS;
+/** Open-Meteo forecasts 16 days ahead. */
+const FORECAST_HORIZON_MS = 16 * DAY_MS;
+/** The archive starts in 1940. */
+const EARLIEST_MS = Date.UTC(1940, 0, 1);
 
 const HOURLY_WEATHER = [
   "temperature_2m",
@@ -37,17 +36,6 @@ const HOURLY_WEATHER = [
   "wind_gusts_10m",
   "wind_direction_10m",
   "weather_code",
-];
-const DAILY_WEATHER = [
-  "weather_code",
-  "temperature_2m_max",
-  "temperature_2m_min",
-  "apparent_temperature_max",
-  "apparent_temperature_min",
-  "precipitation_sum",
-  "wind_speed_10m_max",
-  "wind_gusts_10m_max",
-  "wind_direction_10m_dominant",
 ];
 const HOURLY_MARINE = [
   "wave_height",
@@ -74,22 +62,21 @@ export class UpstreamError extends HttpError {}
 type Series = Record<string, unknown[] | undefined>;
 
 interface OpenMeteoPayload {
-  utc_offset_seconds?: number;
   hourly?: Series;
   hourly_units?: Record<string, string>;
-  daily?: Series;
 }
 
-export function parseWeatherDate(params: URLSearchParams): CalendarDate {
-  const value = params.get("date");
-  if (!value) throw new HttpError(400, "No date provided");
-  const date = parseCalendarDate(value);
-  if (!date) throw new HttpError(400, "date must be a valid YYYY-MM-DD date");
-  return date;
+export type WeatherSource = "historical_weather" | "forecast";
+
+export function parseWeatherRange(params: URLSearchParams, now: number): TimeRange {
+  const range = parseRange(params, MAX_WEATHER_SPAN_MS);
+  if (range.from < EARLIEST_MS) throw new HttpError(400, "from must be on or after 1940-01-01T00:00:00Z");
+  if (range.to > now + FORECAST_HORIZON_MS) throw new HttpError(400, "to must be at most 16 days from now");
+  return range;
 }
 
-export function weatherSource(date: CalendarDate, now: number): "historical_weather" | "forecast" {
-  return centralDaysBetween(date, todayInCentral(now)) > FORECAST_DAYS_BACK ? "historical_weather" : "forecast";
+export function weatherSource(range: TimeRange, now: number): WeatherSource {
+  return range.to <= now - ARCHIVE_AFTER_MS ? "historical_weather" : "forecast";
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -128,18 +115,17 @@ async function openMeteoJson(url: URL, options: WeatherOptions): Promise<OpenMet
   throw lastError;
 }
 
-function openMeteoUrl(base: string, date: CalendarDate, extra: Record<string, string>): URL {
-  // One day either side, so the Central day can be cut out whatever single
-  // offset Open-Meteo applies.
-  const before = new Date(Date.UTC(date.year, date.month - 1, date.day - 1)).toISOString().slice(0, 10);
-  const after = new Date(Date.UTC(date.year, date.month - 1, date.day + 1)).toISOString().slice(0, 10);
+const utcDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** The UTC dates covering [from, to), in GMT Unix time. */
+function openMeteoUrl(base: string, range: TimeRange, extra: Record<string, string>): URL {
   const url = new URL(base);
   url.search = new URLSearchParams({
     latitude: String(LATITUDE),
     longitude: String(LONGITUDE),
-    start_date: before,
-    end_date: after,
-    timezone: BEACH_TIME_ZONE,
+    start_date: utcDate(range.from),
+    end_date: utcDate(range.to - 1000),
+    timezone: "GMT",
     timeformat: "unixtime",
     ...extra,
   }).toString();
@@ -148,7 +134,7 @@ function openMeteoUrl(base: string, date: CalendarDate, extra: Record<string, st
 
 // ------------------------------------------------------------- value helpers
 
-/** Python's list_value(): missing index, null and NaN all become null. */
+/** A finite number, or null for a missing index, null or NaN. */
 function listValue(series: Series | undefined, key: string, index: number): number | null {
   const value = series?.[key]?.[index];
   return typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -175,53 +161,20 @@ function currentToMph(value: number | null, unit: string | undefined): number | 
   }
 }
 
-/** Indexes of hourly entries inside the requested Central day. */
-function hoursOfDay(payload: OpenMeteoPayload, date: CalendarDate): number[] {
-  const { start, end } = centralDayRange(date);
-  const times = payload.hourly?.time ?? [];
-  const indexes: number[] = [];
-  times.forEach((value, index) => {
+/** Indexes and instants of the hourly entries inside [from, to). */
+function hoursIn(payload: OpenMeteoPayload, range: TimeRange): { index: number; time: string }[] {
+  const hours: { index: number; time: string }[] = [];
+  (payload.hourly?.time ?? []).forEach((value, index) => {
     const ms = Number(value) * 1000;
-    if (Number.isFinite(ms) && ms >= start && ms < end) indexes.push(index);
+    if (Number.isFinite(ms) && ms >= range.from && ms < range.to) hours.push({ index, time: formatInstant(ms) });
   });
-  return indexes;
+  return hours;
 }
 
-const hourLabel = (payload: OpenMeteoPayload, index: number) =>
-  toCentral(Number(payload.hourly!.time![index]) * 1000).iso;
-
-/**
- * Open-Meteo's daily aggregate for the requested date. Its days follow the
- * single offset it applied, so the entry is found by that offset.
- */
-function dailyIndex(payload: OpenMeteoPayload, date: CalendarDate): number {
-  const times = payload.daily?.time ?? [];
-  const offset = payload.utc_offset_seconds ?? 0;
-  const expected = Date.UTC(date.year, date.month - 1, date.day) / 1000 - offset;
-  const index = times.findIndex((value) => Number(value) === expected);
-  return index >= 0 ? index : Math.min(1, times.length - 1);
-}
-
-export function buildDailySummary(payload: OpenMeteoPayload, date: CalendarDate) {
-  const index = dailyIndex(payload, date);
-  const value = (key: string) => (index >= 0 ? listValue(payload.daily, key, index) : null);
-  return {
-    weather_code: value("weather_code"),
-    temp_max: value("temperature_2m_max"),
-    temp_min: value("temperature_2m_min"),
-    apparent_temp_max: value("apparent_temperature_max"),
-    apparent_temp_min: value("apparent_temperature_min"),
-    precipitation_sum: value("precipitation_sum"),
-    wind_max: value("wind_speed_10m_max"),
-    wind_gust_max: value("wind_gusts_10m_max"),
-    wind_direction: value("wind_direction_10m_dominant"),
-  };
-}
-
-export function buildHourlyWeather(payload: OpenMeteoPayload, date: CalendarDate) {
+export function buildHourlyWeather(payload: OpenMeteoPayload, range: TimeRange) {
   const hourly = payload.hourly;
-  return hoursOfDay(payload, date).map((index) => ({
-    time: hourLabel(payload, index),
+  return hoursIn(payload, range).map(({ index, time }) => ({
+    time,
     temperature: listValue(hourly, "temperature_2m", index),
     apparent_temperature: listValue(hourly, "apparent_temperature", index),
     humidity: listValue(hourly, "relative_humidity_2m", index),
@@ -234,11 +187,11 @@ export function buildHourlyWeather(payload: OpenMeteoPayload, date: CalendarDate
   }));
 }
 
-export function buildHourlyMarine(payload: OpenMeteoPayload, date: CalendarDate) {
+export function buildHourlyMarine(payload: OpenMeteoPayload, range: TimeRange) {
   const hourly = payload.hourly;
   const units = payload.hourly_units ?? {};
-  return hoursOfDay(payload, date).map((index) => ({
-    time: hourLabel(payload, index),
+  return hoursIn(payload, range).map(({ index, time }) => ({
+    time,
     wave_height_ft: metersToFeet(listValue(hourly, "wave_height", index)),
     wave_period: listValue(hourly, "wave_period", index),
     wave_direction: listValue(hourly, "wave_direction", index),
@@ -248,28 +201,69 @@ export function buildHourlyMarine(payload: OpenMeteoPayload, date: CalendarDate)
   }));
 }
 
-export async function weatherData(date: CalendarDate, options: WeatherOptions) {
-  const source = weatherSource(date, options.now);
-  const weatherUrl = openMeteoUrl(source === "forecast" ? FORECAST_URL : ARCHIVE_URL, date, {
+type HourlyWeather = ReturnType<typeof buildHourlyWeather>[number];
+
+const numbers = (rows: HourlyWeather[], key: keyof HourlyWeather) =>
+  rows.map((row) => row[key]).filter((value): value is number => typeof value === "number");
+const largest = (values: number[]) => (values.length ? Math.max(...values) : null);
+const smallest = (values: number[]) => (values.length ? Math.min(...values) : null);
+
+/** Speed-weighted mean direction, in whole degrees. */
+function dominantDirection(rows: HourlyWeather[]): number | null {
+  let east = 0;
+  let north = 0;
+  for (const row of rows) {
+    if (row.wind_speed === null || row.wind_direction === null) continue;
+    const radians = (row.wind_direction * Math.PI) / 180;
+    east += row.wind_speed * Math.sin(radians);
+    north += row.wind_speed * Math.cos(radians);
+  }
+  if (east === 0 && north === 0) return null;
+  return Math.round(((Math.atan2(east, north) * 180) / Math.PI + 360) % 360);
+}
+
+/** The range's summary, computed from its hours. */
+export function buildSummary(hourly: HourlyWeather[]) {
+  const precipitation = numbers(hourly, "precipitation");
+  return {
+    // WMO codes rise with severity, so the largest is the day's most severe weather.
+    weather_code: largest(numbers(hourly, "weather_code")),
+    temp_max: largest(numbers(hourly, "temperature")),
+    temp_min: smallest(numbers(hourly, "temperature")),
+    apparent_temp_max: largest(numbers(hourly, "apparent_temperature")),
+    apparent_temp_min: smallest(numbers(hourly, "apparent_temperature")),
+    precipitation_sum: precipitation.length
+      ? Math.round(precipitation.reduce((total, value) => total + value, 0) * 1000) / 1000
+      : null,
+    wind_max: largest(numbers(hourly, "wind_speed")),
+    wind_gust_max: largest(numbers(hourly, "wind_gust")),
+    wind_direction: dominantDirection(hourly),
+  };
+}
+
+export async function weatherData(range: TimeRange, options: WeatherOptions) {
+  const source = weatherSource(range, options.now);
+  const weatherUrl = openMeteoUrl(source === "forecast" ? FORECAST_URL : ARCHIVE_URL, range, {
     temperature_unit: "fahrenheit",
     wind_speed_unit: "mph",
     precipitation_unit: "inch",
     hourly: HOURLY_WEATHER.join(","),
-    daily: DAILY_WEATHER.join(","),
   });
-  const marineUrl = openMeteoUrl(MARINE_URL, date, { hourly: HOURLY_MARINE.join(",") });
+  const marineUrl = openMeteoUrl(MARINE_URL, range, { hourly: HOURLY_MARINE.join(",") });
 
-  // Marine data is optional context: as in Python, its failure leaves marine_data empty.
+  // Marine data is optional context: its failure leaves marine_data empty.
   const [weather, marine] = await Promise.all([
     openMeteoJson(weatherUrl, options),
     openMeteoJson(marineUrl, options).catch((): OpenMeteoPayload => ({})),
   ]);
 
+  const hourly = buildHourlyWeather(weather, range);
   return {
-    date: date.text,
+    from: formatInstant(range.from),
+    to: formatInstant(range.to),
     source,
-    summary: buildDailySummary(weather, date),
-    hourly_data: buildHourlyWeather(weather, date),
-    marine_data: buildHourlyMarine(marine, date),
+    summary: buildSummary(hourly),
+    hourly_data: hourly,
+    marine_data: buildHourlyMarine(marine, range),
   };
 }

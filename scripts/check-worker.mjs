@@ -63,29 +63,40 @@ async function verify() {
     assert.ok(table.headers.get('x-data-latest'), 'freshness header');
   }
 
+  const utc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+  if (seeded) assert.match(table.body.data[0].date_time, utc, 'table-data times are UTC');
+
   const history = await getJson('/api/flag-history');
   assert.ok(Array.isArray(history.body));
-  if (seeded) assert.deepEqual(Object.keys(history.body[0]), ['date', 'time', 'timezone', 'flag_type']);
-
-  const recent = await getJson('/api/flag-distribution');
-  assert.deepEqual(Object.keys(recent.body), ['month1', 'month2', 'month3']);
-  const allTime = await getJson('/api/all-time-flag-distribution');
-  assert.ok(Array.isArray(allTime.body.data));
-
-  const autumn = await getJson('/api/flags-by-day?date=2025-11-02');
   if (seeded) {
-    const zones = new Set(autumn.body.map((row) => row.timezone));
-    assert.deepEqual([...zones].sort(), ['CDT', 'CST'], 'the fall-back day spans both offsets');
+    assert.deepEqual(Object.keys(history.body[0]), ['date_time', 'flag_type']);
+    assert.match(history.body[0].date_time, utc, 'history times are UTC');
   }
-  assert.deepEqual((await getJson('/api/flags-by-day')).body, []);
+
+  // 2 November 2025 in Central time: 25 hours, with the repeated 1 AM hour.
+  const fallBack = 'from=2025-11-02T05:00:00Z&to=2025-11-03T06:00:00Z';
+  const autumn = await getJson(`/api/readings?${fallBack}`);
+  assert.ok(Array.isArray(autumn.body));
+  if (seeded) {
+    assert.ok(autumn.body.length > 0, 'the seed has readings on the fall-back day');
+    for (const row of autumn.body) {
+      assert.match(row.date_time, utc);
+      assert.ok(row.date_time >= '2025-11-02T05:00:00Z' && row.date_time < '2025-11-03T06:00:00Z', row.date_time);
+    }
+  }
 
   await getJson('/api/table-data?limit=0', 400);
+  await getJson('/api/readings', 400);
   await getJson('/api/weather-data', 400);
-  await getJson('/api/not-a-route', 404);
+  for (const retired of ['/api/flags-by-day?date=2025-11-02', '/api/flag-distribution', '/api/all-time-flag-distribution', '/api/not-a-route']) {
+    await getJson(retired, 404);
+  }
 
   if (process.argv.includes('--weather')) {
-    const weather = await getJson(`/api/weather-data?date=${new Date(Date.now() - 864e5).toISOString().slice(0, 10)}`);
-    assert.deepEqual(Object.keys(weather.body), ['date', 'source', 'summary', 'hourly_data', 'marine_data']);
+    const weather = await getJson(`/api/weather-data?${fallBack}`);
+    assert.deepEqual(Object.keys(weather.body), ['from', 'to', 'source', 'summary', 'hourly_data', 'marine_data']);
+    assert.equal(weather.body.hourly_data.length, 25, 'the fall-back day has 25 hours of weather');
+    assert.equal(weather.body.hourly_data[0].time, '2025-11-02T05:00:00Z');
   }
 
   const second = await getJson('/api/flag-history');

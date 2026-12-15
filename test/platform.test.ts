@@ -22,7 +22,6 @@ describe("freshness", () => {
         id: latestId,
         flag_type: "Red Flag",
         date_time: "2025-11-02T08:00:00Z",
-        date_time_central: "2025-11-02T02:00:00-06:00",
       },
       checked_at: "2025-11-02T09:15:00Z",
       age_minutes: 75,
@@ -45,7 +44,7 @@ describe("freshness", () => {
 
   it("adds freshness headers to every data response", async () => {
     await resetReadings([reading("2025-12-01T00:00:00Z")]);
-    for (const path of ["/api/table-data", "/api/flag-history", "/api/flag-distribution", "/api/all-time-flag-distribution", "/api/flags-by-day?date=2025-11-30"]) {
+    for (const path of ["/api/table-data", "/api/flag-history", "/api/readings?from=2025-11-30T06:00:00Z&to=2025-12-01T06:00:00Z"]) {
       const response = await api(path);
       expect(response.status, path).toBe(200);
       expect(response.headers.get("X-Data-Latest"), path).toBe("2025-12-01T00:00:00Z");
@@ -79,18 +78,18 @@ describe("caching", () => {
 
   it("notices a backfilled older reading", async () => {
     await resetReadings([reading("2025-12-02T00:00:00Z", "Yellow Flag")]);
-    const before = await api("/api/all-time-flag-distribution");
+    const before = await api("/api/flag-history");
     await before.text();
     await insertReadings([reading("2025-11-15T00:00:00Z", "Red Flag")]);
-    const after = await api("/api/all-time-flag-distribution");
+    const after = await api("/api/flag-history");
     expect(after.headers.get("X-Cache")).toBe("MISS");
-    expect(((await after.json()) as any).data).toHaveLength(2);
+    expect(((await after.json()) as any[]).map((row) => row.date_time)).toEqual(["2025-11-15T00:00:00Z", "2025-12-02T00:00:00Z"]);
   });
 
   it("reads the table once for concurrent first requests, as the browser sends them", async () => {
     await resetReadings(Array.from({ length: 40 }, (_, index) => reading(`2025-12-0${1 + (index % 9)}T${String(index % 24).padStart(2, "0")}:00:00Z`)));
     const responses = await Promise.all(
-      ["/api/table-data?limit=1&offset=0", "/api/flag-history", "/api/all-time-flag-distribution"].map((path) => api(path)),
+      ["/api/table-data?limit=1&offset=0", "/api/flag-history", "/api/table-data?limit=25&offset=0"].map((path) => api(path)),
     );
     const rows = responses.map((response) => Number(response.headers.get("X-D1-Rows-Read")));
     // Three version checks of up to two rows each, plus one 40-row read.
@@ -99,8 +98,8 @@ describe("caching", () => {
 
   it("ignores unknown query parameters in the cache key", async () => {
     await resetReadings([reading("2025-12-03T00:00:00Z")]);
-    await (await api("/api/all-time-flag-distribution")).text();
-    const busted = await api("/api/all-time-flag-distribution?nocache=123");
+    await (await api("/api/flag-history")).text();
+    const busted = await api("/api/flag-history?nocache=123");
     expect(busted.headers.get("X-Cache")).toBe("HIT");
   });
 
@@ -112,10 +111,12 @@ describe("caching", () => {
 });
 
 describe("routing", () => {
-  it("returns 404 JSON for unknown API paths", async () => {
-    const { status, body } = await apiJson("/api/does-not-exist");
-    expect(status).toBe(404);
-    expect(body).toEqual({ error: "Not found" });
+  it("returns 404 JSON for unknown API paths, including the retired Central-time routes", async () => {
+    for (const path of ["/api/does-not-exist", "/api/flags-by-day?date=2025-11-30", "/api/flag-distribution", "/api/all-time-flag-distribution"]) {
+      const { status, body } = await apiJson(path);
+      expect(status, path).toBe(404);
+      expect(body).toEqual({ error: "Not found" });
+    }
   });
 
   it("allows only GET", async () => {
@@ -125,18 +126,19 @@ describe("routing", () => {
   });
 
   it("marks API responses noindex", async () => {
-    const response = await api("/api/flags-by-day");
-    expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+    for (const path of ["/api/flag-history", "/api/readings", "/api/does-not-exist"]) {
+      expect((await api(path)).headers.get("X-Robots-Tag"), path).toBe("noindex");
+    }
   });
 
-  it("serves the unchanged frontend from static assets", async () => {
+  it("serves the frontend from static assets", async () => {
     const response = await env.ASSETS.fetch("https://pcb.example.test/");
     expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).toContain("PCB Flag Data Visualizer");
     expect(html).toContain('src="./app.js"');
     const api = await env.ASSETS.fetch("https://pcb.example.test/js/config.js");
-    expect(await api.text()).toContain('flagHistory: "/api/flag-history"');
+    expect(await api.text()).toContain('readings: "/api/readings"');
   });
 
   it("returns a 500 without internals when D1 fails", async () => {

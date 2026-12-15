@@ -1,5 +1,7 @@
-// gsquared-pcb: static frontend plus the /api routes formerly served by
-// Azure Functions (api/function_app.py), reading flag_data from D1.
+// gsquared-pcb: static frontend plus the /api routes, reading flag_data from D1.
+//
+// The API speaks UTC only (see time.ts): every instant in a response, and every
+// range in a request, is ISO 8601 UTC. The frontend shows US Central time.
 //
 // Every D1-backed response carries:
 //   X-Data-Latest     newest reading's UTC time, so clients can judge freshness
@@ -10,20 +12,11 @@
 // served at once. A cache hit costs only the version check: one or two rows.
 
 import { FlagsDb, LatestReading, dataVersion, latestReading } from "./db";
-import {
-  allTimeFlagDistribution,
-  currentMonth,
-  flagDistribution,
-  flagHistory,
-  flagsByDay,
-  parseFlagsByDay,
-  parseTableData,
-  tableData,
-} from "./flags";
+import { MAX_READINGS_SPAN_MS, flagHistory, parseTableData, readings, tableData } from "./flags";
 import { HttpError, errorResponse, json } from "./http";
 import { Row, SNAPSHOT_TTL_SECONDS, loadSnapshot } from "./snapshot";
-import { parseStoredUtc, toCentral } from "./time";
-import { parseWeatherDate, weatherData, weatherSource } from "./weather";
+import { formatInstant, parseRange, parseStoredUtc } from "./time";
+import { parseWeatherRange, weatherData, weatherSource } from "./weather";
 
 /** Edge cache lifetime for D1-backed responses; see SNAPSHOT_TTL_SECONDS. */
 const DATA_EDGE_TTL = SNAPSHOT_TTL_SECONDS;
@@ -43,7 +36,7 @@ interface Planned {
   run: (rows: Row[]) => unknown;
 }
 
-type DataRoute = (url: URL, now: number) => Planned | Response;
+type DataRoute = (url: URL) => Planned;
 
 const DATA_ROUTES: Record<string, DataRoute> = {
   "/api/table-data": (url) => {
@@ -53,18 +46,14 @@ const DATA_ROUTES: Record<string, DataRoute> = {
       run: (rows) => tableData(rows, params),
     };
   },
-  "/api/flag-distribution": (_url, now) => {
-    const window = currentMonth(now);
-    return { key: { month: `${window.year}-${window.month}` }, run: (rows) => flagDistribution(rows, window) };
-  },
-  "/api/all-time-flag-distribution": () => ({ key: {}, run: (rows) => allTimeFlagDistribution(rows) }),
-  "/api/flags-by-day": (url) => {
-    const date = parseFlagsByDay(url.searchParams);
-    // Python answered a missing date with an empty list, without a query.
-    if (!date) return json([], { headers: { "Cache-Control": `public, max-age=${DATA_BROWSER_TTL}` } });
-    return { key: { date: date.text }, run: (rows) => flagsByDay(rows, date) };
-  },
   "/api/flag-history": () => ({ key: {}, run: (rows) => flagHistory(rows) }),
+  "/api/readings": (url) => {
+    const range = parseRange(url.searchParams, MAX_READINGS_SPAN_MS);
+    return {
+      key: { from: formatInstant(range.from), to: formatInstant(range.to) },
+      run: (rows) => readings(rows, range),
+    };
+  },
 };
 
 function cacheKey(url: URL, key: Record<string, string>): Request {
@@ -80,11 +69,7 @@ function freshnessHeaders(headers: Headers, latest: LatestReading | null, versio
 
 async function serveData(route: DataRoute, request: Request, env: Env, ctx: ExecutionContext, now: number) {
   const url = new URL(request.url);
-  const planned = route(url, now);
-  if (planned instanceof Response) {
-    planned.headers.set("X-D1-Rows-Read", "0");
-    return planned;
-  }
+  const planned = route(url);
 
   const db = new FlagsDb(env.FLAGS);
   const latest = await latestReading(db);
@@ -113,7 +98,7 @@ async function serveData(route: DataRoute, request: Request, env: Env, ctx: Exec
   return new Response(body, { headers });
 }
 
-/** Not in the Python API: how old the newest reading is. */
+/** How old the newest reading is. */
 async function serveFreshness(env: Env, now: number) {
   const db = new FlagsDb(env.FLAGS);
   const latest = await latestReading(db);
@@ -123,15 +108,8 @@ async function serveFreshness(env: Env, now: number) {
   freshnessHeaders(headers, latest, version);
   return json(
     {
-      latest_reading: latest
-        ? {
-          id: latest.id,
-          flag_type: latest.flag_type,
-          date_time: latest.date_time,
-          date_time_central: toCentral(parseStoredUtc(latest.date_time)).iso,
-        }
-        : null,
-      checked_at: new Date(now).toISOString().replace(/\.\d{3}Z$/, "Z"),
+      latest_reading: latest ? { id: latest.id, flag_type: latest.flag_type, date_time: latest.date_time } : null,
+      checked_at: formatInstant(now),
       age_minutes: ageMinutes,
       expected_interval_minutes: EXPECTED_INTERVAL_MINUTES,
       stale_after_minutes: STALE_AFTER_MINUTES,
@@ -144,16 +122,16 @@ async function serveFreshness(env: Env, now: number) {
 
 async function serveWeather(request: Request, env: Env, ctx: ExecutionContext, now: number) {
   const url = new URL(request.url);
-  const date = parseWeatherDate(url.searchParams);
-  const source = weatherSource(date, now);
-  const key = cacheKey(url, { date: date.text, source });
+  const range = parseWeatherRange(url.searchParams, now);
+  const source = weatherSource(range, now);
+  const key = cacheKey(url, { from: formatInstant(range.from), to: formatInstant(range.to), source });
   const cache = caches.default;
 
   let body = await (await cache.match(key))?.text();
   const hit = body !== undefined;
   if (!hit) {
     body = JSON.stringify(
-      await weatherData(date, {
+      await weatherData(range, {
         now,
         fetch: (input, init) => fetch(input, init),
         timeoutMs: Number(env.WEATHER_TIMEOUT_MS ?? 6000),

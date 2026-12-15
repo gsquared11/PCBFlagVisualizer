@@ -1,6 +1,5 @@
-// Copies the unchanged frontend into the Workers assets directory. Keeping
-// src/ free of Cloudflare files lets the Azure deployment keep working from
-// the same tree until cutover.
+// Copies the frontend into the Workers assets directory, adding the
+// Cloudflare-only _headers file so src/ holds only the site itself.
 import { copyFile, cp, rm } from 'node:fs/promises';
 import { basename } from 'node:path';
 

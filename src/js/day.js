@@ -1,7 +1,8 @@
-import { API, BEACH_TIME_ZONE } from "./config.js";
+import { flagSeverityByHour } from "./analytics.js";
+import { API } from "./config.js";
 import { apiGet } from "./api.js";
 import { compactLegend, destroyChart, isCompact, lineSeries, renderChart, tickFont } from "./charts.js";
-import { DateTime, formatDate, formatHourKey, formatHourLabel, formatTime } from "./dates.js";
+import { beachDayRange, formatDate, formatTime, hourKey, hourLabels, todayAtBeach } from "./dates.js";
 import { emptyNode, h, showError, summaryCard } from "./dom.js";
 import { countFlagChanges, getFlagMeta, mostCommonFlag, mostSevereFlag, severityLabel } from "./flags.js";
 import { formatNumber, formatRange, isNumber, max, min, sum } from "./format.js";
@@ -15,7 +16,7 @@ const weatherSummary = document.getElementById("weatherSummary");
 const weatherChart = document.getElementById("weatherChart");
 
 export function initDayLookup({ onLookup }) {
-  const today = DateTime.now().setZone(BEACH_TIME_ZONE).toISODate();
+  const today = todayAtBeach();
   dateInput.max = today;
   if (!dateInput.value) dateInput.value = today;
 
@@ -31,13 +32,16 @@ export function initDayLookup({ onLookup }) {
   });
 }
 
+// The API works in UTC, so a beach day is asked for as its UTC range: 23, 24
+// or 25 hours long.
 export async function loadDay(date) {
   clearDay(false);
 
   try {
-    const flags = await apiGet(API.flagsByDay, { date });
+    const range = beachDayRange(date);
+    const flags = await apiGet(API.readings, range);
     renderFlags(flags, date);
-    await loadWeather(date, flags);
+    await loadWeather(date, range, flags);
   } catch (error) {
     showError(`Failed to load selected date: ${error.message}`);
     weatherPanel.classList.add("hidden");
@@ -73,19 +77,19 @@ function renderFlags(flags, date) {
       "li.flag-entry",
       { dataset: { flagType: flag.label }, style: { "--fc": flag.color } },
       h("strong", flag.label),
-      h("em", formatTime(entry.date_time || `${date}T${entry.time}:00`, entry.timezone))
+      h("em", formatTime(entry.date_time))
     );
   })));
 }
 
-async function loadWeather(date, flags) {
-  if (DateTime.fromISO(date, { zone: BEACH_TIME_ZONE }) > DateTime.now().setZone(BEACH_TIME_ZONE).startOf("day")) {
+async function loadWeather(date, range, flags) {
+  if (date > todayAtBeach()) {
     weatherPanel.classList.add("hidden");
     return;
   }
 
   try {
-    renderWeather(await apiGet(API.weatherData, { date }), flags);
+    renderWeather(await apiGet(API.weatherData, range), flags);
   } catch (error) {
     destroyChart("weather");
     weatherSummary.replaceChildren(emptyNode("Weather and marine data are unavailable for this date."));
@@ -126,10 +130,10 @@ function summaryCards(summary = {}, hourly = [], marine = []) {
 function renderWeatherChart(hourly, marine, flags) {
   const compact = isCompact();
   const font = tickFont();
-  const labels = hourly.map((row) => formatHourLabel(row.time));
-  const marineByHour = new Map(marine.map((row) => [formatHourKey(row.time), row]));
-  const flagByHour = new Map(flags.map((row) => [formatHourKey(row.date_time || row.time), getFlagMeta(row.flag_type).severity]));
-  const marineValues = (key) => hourly.map((row) => marineByHour.get(formatHourKey(row.time))?.[key] ?? null);
+  // Rows are matched by UTC hour, which stays unique on the 25-hour fall-back day.
+  const labels = hourLabels(hourly.map((row) => row.time));
+  const marineByHour = new Map(marine.map((row) => [hourKey(row.time), row]));
+  const marineValues = (key) => hourly.map((row) => marineByHour.get(hourKey(row.time))?.[key] ?? null);
 
   renderChart("weather", weatherChart, {
     type: "line",
@@ -152,10 +156,7 @@ function renderWeatherChart(hourly, marine, flags) {
         {
           type: "scatter",
           label: "Flag reading",
-          data: hourly.map((row, index) => {
-            const severity = flagByHour.get(formatHourKey(row.time));
-            return severity == null ? null : { x: labels[index], y: severity };
-          }),
+          data: flagSeverityByHour(hourly, flags),
           borderColor: "#e7eef6",
           backgroundColor: "#e7eef6",
           pointRadius: compact ? 4 : 5,
