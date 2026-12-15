@@ -6,7 +6,7 @@ See the website here: <https://pcb.gsquared.dev>
 
 Data collection is handled by [PCBFlagScraper](https://github.com/gsquared11/PCBFlagScraper). Consistent flag data collection for this viewer starts on February 28, 2025.
 
-> **Moving to Cloudflare.** The app is being ported from Azure Static Web Apps and Azure SQL to a Cloudflare Worker backed by D1. The Worker in `worker/` serves the `src/` frontend and a UTC-only API. Until the owner cuts over, the live site is the Azure app at <https://pcbflags.gsquared.dev>, frozen at its last deployment: the frontend here no longer works with the old Python API, so the Azure deploy workflow has been removed. After cutover both names serve the Worker: <https://pcb.gsquared.dev>, the primary name, and <https://pcbflags.gsquared.dev>, which Terraform attaches to the same Worker as a second custom domain in place of its Azure CNAME. There is no redirect. See [Deploying to Cloudflare](#deploying-to-cloudflare) and [Legacy Azure app](#legacy-azure-app).
+> **Moving to Cloudflare.** The app is being ported from Azure Static Web Apps and Azure SQL to a Cloudflare Worker backed by D1. The Worker in `worker/` serves the `src/` frontend and a UTC-only API. Until the owner cuts over, the live site is the Azure app at <https://pcbflags.gsquared.dev>, frozen at its last deployment: the frontend here no longer works with the old Python API, so the Azure deploy workflow has been removed. After cutover the viewer is served only at <https://pcb.gsquared.dev>. `pcbflags.gsquared.dev` is retired with Azure rather than attached to the Worker or redirected, so the site never exists under two names, and old `pcbflags` links stop working. See [Deploying to Cloudflare](#deploying-to-cloudflare) and [Legacy Azure app](#legacy-azure-app).
 
 ## Features
 
@@ -25,7 +25,7 @@ Data collection is handled by [PCBFlagScraper](https://github.com/gsquared11/PCB
 - **Frontend**: HTML, CSS, JavaScript ES modules, Chart.js, Luxon (`src/`). It shows every time in Panama City Beach time and turns local days and months into UTC ranges (`src/js/dates.js`).
 - **API**: a Cloudflare Worker in TypeScript (`worker/`) reading Cloudflare D1 (SQLite) through the `FLAGS` binding. Static files are served from Workers static assets.
 - **Weather Data**: Open-Meteo forecast, archive and marine APIs
-- **Deployment**: Cloudflare Workers (`gsquared-pcb`) on `pcb.gsquared.dev`, the primary name, and after cutover also on `pcbflags.gsquared.dev`. Terraform in the infra repository provisions the database and both custom domains; `wrangler.jsonc` declares none.
+- **Deployment**: Cloudflare Workers (`gsquared-pcb`) on `pcb.gsquared.dev`, its only name. Terraform in the infra repository provisions the database and the custom domain; `wrangler.jsonc` declares none.
 - **Legacy, live until cutover and no longer deployed from here**: Azure Static Web Apps with Python Azure Functions (`api/`) on Azure SQL. See [Legacy Azure app](#legacy-azure-app).
 
 ## Data Notes
@@ -172,8 +172,6 @@ Rows read per step with the synthetic seed (`npm run measure`, 4,356 rows):
 
 Each data center reads the full table at most about 30 times a day: 6 new readings and up to 24 hourly expiries. At today's 4,264 rows that is about 128,000 rows per data center per day. At 10 data centers it is 1.3 million, about a quarter of the free allowance, with warm views adding 6 rows each. The table grows by about 2,200 rows a year.
 
-Cache entries are keyed by hostname, so `pcb.gsquared.dev` and `pcbflags.gsquared.dev` keep separate copies. A data center that serves both names can read the table up to twice per new reading or expiry, unless the second request reaches an isolate that already holds it in memory. In the worst case, at 10 data centers, that is 2.6 million rows a day, about half the free allowance.
-
 The Cache API only works on custom domains. On `workers.dev` (the preview) it does nothing, so only the in-memory copy in each isolate saves reads there.
 
 `/api/freshness` and the `X-Data-Latest` header show how recent the data is. When the scraper stops, `stale` turns true after 300 minutes.
@@ -186,7 +184,7 @@ Nothing in this repository deploys production or creates Cloudflare resources. M
 
 | Environment | Worker | D1 database (`FLAGS`) | URL |
 | --- | --- | --- | --- |
-| production (top level, `--env=`) | `gsquared-pcb` | `gsquared-pcb-flags`, provisioned by Terraform | `https://pcb.gsquared.dev` (primary) and, from cutover, `https://pcbflags.gsquared.dev`, both attached by Terraform; `workers.dev` is off |
+| production (top level, `--env=`) | `gsquared-pcb` | `gsquared-pcb-flags`, provisioned by Terraform | `https://pcb.gsquared.dev` only, attached by Terraform; `workers.dev` is off |
 | `preview` | `gsquared-pcb-preview` | `gsquared-pcb-flags-preview`, synthetic data only | `https://gsquared-pcb-preview.gsq2.workers.dev` |
 
 Both `database_id` values are placeholders. Wrangler would create a new database on deploy if the ID were missing. `scripts/check-config.mjs` refuses to migrate or deploy an environment until its ID is a real UUID, and refuses if preview and production share a name or ID. Every deploy and remote migration script runs it first.
@@ -220,12 +218,12 @@ In order, each step approved by the owner:
    - Stop the Azure scraper.
    - Export again and load only the rows added since the first import: `--after-id <highest id in D1>`. Ids record insertion order, so this also catches late backfills.
    - Start the ported scraper against the same database.
-9. Terraform attaches `pcbflags.gsquared.dev` to `gsquared-pcb` as a second custom domain, replacing its CNAME to Azure. Both names then serve the Worker; neither redirects. Check it: `node scripts/check-worker.mjs https://pcbflags.gsquared.dev --weather`.
+9. Terraform removes the `pcbflags.gsquared.dev` record that points at Azure, and does not attach the name to the Worker. From then on the viewer has one name, `pcb.gsquared.dev`, and old `pcbflags` links stop working.
 10. Retire Azure: the Static Web App and its Azure SQL database, the repository secret `AZURE_STATIC_WEB_APPS_API_TOKEN_AGREEABLE_SAND_0A8B27810`, `api/` and the local `.env`.
 
 ## Legacy Azure app
 
-Until cutover, <https://pcbflags.gsquared.dev> is served by Azure Static Web Apps; afterwards it serves the Worker, like <https://pcb.gsquared.dev>. The Static Web App needs `SQL_CONNECTION_STRING` in its application settings.
+Until cutover, <https://pcbflags.gsquared.dev> is served by Azure Static Web Apps; at cutover that name is retired, and the viewer lives only at <https://pcb.gsquared.dev>. The Static Web App needs `SQL_CONNECTION_STRING` in its application settings.
 
 The workflow that deployed it (`azure-static-web-apps-agreeable-sand-0a8b27810.yml`) was removed when the frontend moved to the UTC API. From then on `src/` only works with the Worker, so a deploy to Azure would break the live site. The Azure site keeps serving its last deployment, which reads the live Azure SQL data, until cutover. If it needs a fix before then, deploy from a commit before the removal.
 
@@ -243,4 +241,4 @@ Create `api/local.settings.json` with a `SQL_CONNECTION_STRING` setting. Then ru
 ## Notes
 
 - The frontend loads Luxon 3.7.2 and Chart.js 3.9.1 from a CDN and the Inter typeface from Google Fonts, so those must be reachable by clients.
-- The frontend uses relative URLs only, so it works on either production name and on the preview host.
+- The frontend uses relative URLs only, so it works on `pcb.gsquared.dev`, on the preview host and locally.
