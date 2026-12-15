@@ -1,0 +1,60 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Production, served only at https://pcb.gsquared.dev. Terraform in the
+  // infra repository provisions the database and attaches that custom domain;
+  // this file never declares or creates either. The old pcbflags.gsquared.dev
+  // name is retired with Azure, not attached here.
+  "name": "gsquared-pcb",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Production is served only on its custom domain, where the Cache API works.
+  "workers_dev": false,
+  "preview_urls": false,
+  "build": {
+    "command": "node scripts/build-assets.mjs",
+    "watch_dir": "src"
+  },
+  "assets": {
+    "directory": "./dist-cloudflare",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "ENVIRONMENT": "production"
+  },
+  "d1_databases": [
+    {
+      "binding": "FLAGS",
+      "database_name": "gsquared-pcb-flags",
+      // Replace with `terraform output database_id` from live/production/pcb.
+      // A placeholder keeps Wrangler from provisioning a database on deploy;
+      // scripts/check-config.mjs refuses to deploy until it is a real ID.
+      "database_id": "PLACEHOLDER-production-from-terraform",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "env": {
+    // Persistent preview on workers.dev. It binds its own database, which holds
+    // synthetic data only. Never point it at gsquared-pcb-flags.
+    "preview": {
+      "name": "gsquared-pcb-preview",
+      "workers_dev": true,
+      "preview_urls": false,
+      "vars": {
+        "ENVIRONMENT": "preview"
+      },
+      "d1_databases": [
+        {
+          "binding": "FLAGS",
+          "database_name": "gsquared-pcb-flags-preview",
+          // Replace with the preview database's ID once it exists.
+          "database_id": "PLACEHOLDER-preview-database",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  }
+}

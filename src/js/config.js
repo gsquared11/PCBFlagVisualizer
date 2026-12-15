@@ -1,12 +1,11 @@
 export const BEACH_TIME_ZONE = "America/Chicago";
 export const DATA_START_DATE = "2025-02-28";
 
+// Every API time is UTC; see dates.js for the conversion to beach time.
 export const API = {
   tableData: "/api/table-data",
-  flagDistribution: "/api/flag-distribution",
-  allTimeFlagDistribution: "/api/all-time-flag-distribution",
-  flagsByDay: "/api/flags-by-day",
   flagHistory: "/api/flag-history",
+  readings: "/api/readings",
   weatherData: "/api/weather-data",
 };
 

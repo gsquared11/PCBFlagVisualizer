@@ -1,5 +1,5 @@
 import { BEACH_TIME_ZONE, DATA_START_DATE, TIME_BUCKETS, WEEKDAYS } from "./config.js";
-import { DateTime, parseHistoryDateTime, isOnOrAfterDataStart } from "./dates.js";
+import { DateTime, hourKey, parseHistoryDateTime, isOnOrAfterDataStart } from "./dates.js";
 import { FLAGS, getFlagMeta, mostSevereFlag } from "./flags.js";
 import { median } from "./format.js";
 
@@ -195,6 +195,43 @@ export function monthOfYearMix(history = []) {
   });
 
   return months;
+}
+
+const byCountThenName = (a, b) => b.count - a.count || a.flag_type.localeCompare(b.flag_type);
+
+function countByFlag(entries) {
+  const counts = new Map();
+  entries.forEach((entry) => counts.set(entry.raw.flag_type, (counts.get(entry.raw.flag_type) || 0) + 1));
+  return [...counts].map(([flag_type, count]) => ({ flag_type, count })).sort(byCountThenName);
+}
+
+// Readings per flag since the data start, most frequent first.
+export function flagCounts(history = []) {
+  return countByFlag(normalizedFlagEntries(history));
+}
+
+// Readings per flag in each of the three whole beach-time months before the
+// current one, oldest first. A reading at 00:00 UTC on the 1st is still the
+// previous evening at the beach, so it counts toward the previous month.
+export function recentMonthCounts(history = [], now = DateTime.now()) {
+  const thisMonth = now.setZone(BEACH_TIME_ZONE).startOf("month");
+  const entries = normalizedFlagEntries(history);
+  return [3, 2, 1].map((back) => {
+    const start = thisMonth.minus({ months: back });
+    const end = start.plus({ months: 1 });
+    return {
+      name: start.setLocale("en-US").toFormat("LLLL yyyy"),
+      data: countByFlag(entries.filter((entry) => entry.date >= start && entry.date < end)),
+    };
+  });
+}
+
+// Flag severity for each hourly weather row, or null when no reading falls in
+// that hour. Plain numbers rather than {x, y} points: Chart.js picks its parser
+// from the first entry, so points mixed with nulls were either dropped or threw.
+export function flagSeverityByHour(hourly = [], readings = []) {
+  const severity = new Map(readings.map((reading) => [hourKey(reading.date_time), getFlagMeta(reading.flag_type).severity]));
+  return hourly.map((row) => severity.get(hourKey(row.time)) ?? null);
 }
 
 function normalizedFlagEntries(history = []) {
