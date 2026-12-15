@@ -13,9 +13,17 @@ test('the committed config passes the structural checks', () => {
   assert.doesNotThrow(() => checkConfig(clone()));
 });
 
+test('the committed IDs allow each deploy', () => {
+  assert.doesNotThrow(() => checkConfig(clone(), 'production'));
+  assert.doesNotThrow(() => checkConfig(clone(), 'preview'));
+});
+
 test('deploys are refused while a database ID is a placeholder', () => {
-  assert.throws(() => checkConfig(clone(), 'production'), /placeholder/);
-  assert.throws(() => checkConfig(clone(), 'preview'), /placeholder/);
+  const unset = clone();
+  unset.d1_databases[0].database_id = 'PLACEHOLDER-production';
+  unset.env.preview.d1_databases[0].database_id = 'PLACEHOLDER-preview';
+  assert.throws(() => checkConfig(unset, 'production'), /placeholder/);
+  assert.throws(() => checkConfig(unset, 'preview'), /placeholder/);
 });
 
 test('real, distinct IDs allow each deploy', () => {
