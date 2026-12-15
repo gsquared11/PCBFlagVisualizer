@@ -1,7 +1,9 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  // Production. Terraform in the infra repository provisions the database and
-  // attaches the custom domain; this file never creates either.
+  // Production, served at https://pcb.gsquared.dev. Terraform in the infra
+  // repository provisions the database and attaches that custom domain; this
+  // file never creates either. At cutover the old pcbflags.gsquared.dev host
+  // redirects here.
   "name": "gsquared-pcb",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
