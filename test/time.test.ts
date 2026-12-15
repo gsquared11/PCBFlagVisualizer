@@ -5,7 +5,7 @@ import {
   parseCalendarDate,
   toCentral,
 } from "../worker/time";
-import { FLAG_TYPES, OUTAGE_DAY, generateReadings } from "../seed/generate.mjs";
+import { BACKFILL, DST_BOUNDARY_READINGS, FIRST_READING, FLAG_TYPES, GAPS, UNUSED_IDS, generateReadings } from "../seed/generate.mjs";
 
 const reference = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Chicago",
@@ -95,11 +95,36 @@ describe("synthetic seed", () => {
     expect(autumn.map((central) => central.timezone)).toEqual(["CDT", "CST"]);
   });
 
-  it("starts before the data start, skips one outage day and numbers rows in time order", () => {
-    expect(readings[0].date_time < DATA_START_UTC).toBe(true);
-    expect(readings.some((reading) => reading.date_time.startsWith(OUTAGE_DAY))).toBe(false);
-    expect(readings.map((reading) => reading.id)).toEqual(readings.map((_, index) => index + 1));
+  it("follows the real schedule: manual runs, two-hourly, then four-hourly from the data start", () => {
+    expect(readings[0].date_time).toBe(FIRST_READING);
+    expect(readings.some((reading) => reading.date_time < DATA_START_UTC)).toBe(true);
+    const offSchedule = readings.filter((reading) => reading.date_time < "2024-10-07" && !reading.date_time.endsWith(":00:00Z"));
+    expect(offSchedule.length).toBeGreaterThan(10);
+    const boundary = new Set(DST_BOUNDARY_READINGS.map(([dateTime]: string[]) => dateTime));
+    const twoHourly = (reading: { date_time: string }) =>
+      !boundary.has(reading.date_time) &&
+      reading.date_time.endsWith(":00:00Z") &&
+      Number(reading.date_time.slice(11, 13)) % 4 === 2;
+    expect(readings.filter((reading) => reading.date_time < DATA_START_UTC).some(twoHourly)).toBe(true);
+    expect(readings.filter((reading) => reading.date_time >= DATA_START_UTC).some(twoHourly)).toBe(false);
     const times = readings.map((reading) => reading.date_time);
     expect([...times].sort()).toEqual(times);
+    expect(new Set(times).size).toBe(times.length);
+  });
+
+  it("leaves the real gaps empty", () => {
+    for (const [first, after] of GAPS) {
+      expect(readings.some((reading) => reading.date_time >= first && reading.date_time < after), first).toBe(false);
+    }
+  });
+
+  it("numbers rows in insertion order, so a backfill has later ids than newer readings", () => {
+    const ids = readings.map((reading) => reading.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const unused of UNUSED_IDS) expect(ids).not.toContain(unused);
+    const anchor = readings.find((reading) => reading.date_time === BACKFILL.insertedAfter)!;
+    const backfilled = readings.filter((reading) => reading.date_time >= BACKFILL.from && reading.date_time <= BACKFILL.to);
+    expect(backfilled.length).toBeGreaterThan(100);
+    for (const reading of backfilled) expect(reading.id).toBeGreaterThan(anchor.id);
   });
 });

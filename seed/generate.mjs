@@ -1,14 +1,21 @@
 // Synthetic flag readings for local development and the preview database.
-// Never production data. Deterministic for a given range, so tests and local
-// databases agree.
+// Never production data. Deterministic for a given end time, so tests and
+// local databases agree.
 //
-// Coverage:
-// - every flag type the scraper writes;
-// - readings on the scraper's UTC schedule (00, 04, ... 20), starting a week
-//   before the 2025-02-28 data start so its cut-off is visible;
+// The shape follows the real dbo.flag_data (owner's inventory, 2026-12-15) so
+// the viewer meets the same quirks locally:
+// - manual and test runs at arbitrary minutes and seconds from the first
+//   reading on 2024-09-15 until 2024-10-06;
+// - the scraper's UTC schedule: every two hours from 2024-09-22, every four
+//   hours (00, 04, ... 20) from 2025-02-28;
+// - the real multi-day gaps, which are never backfilled;
+// - ids in insertion order, not time order: 2025-07-26 to 2025-08-17 was
+//   backfilled after the 2025-09-06T16:00Z reading, and some ids were never
+//   used;
+// - every flag type the scraper writes, including No Flag, which Azure has
+//   never stored;
 // - extra readings either side of Central midnight and inside the skipped and
-//   repeated hours of every DST change in range (2025 and 2026);
-// - one day-long outage, which the charts treat as a gap.
+//   repeated hours of every DST change with data (2025 and 2026).
 
 export const FLAG_TYPES = [
   "No Flag",
@@ -20,11 +27,35 @@ export const FLAG_TYPES = [
 ];
 
 // Relative frequency of each flag after a change.
-const WEIGHTS = [3, 10, 2, 5, 1, 1];
+const WEIGHTS = [1, 14, 2, 5, 1, 2];
 
-export const DEFAULT_START = "2025-02-21T00:00:00Z";
+export const FIRST_READING = "2024-09-15T17:58:00Z";
+const MANUAL_RUNS_UNTIL = "2024-10-07T00:00:00Z";
+const TWO_HOURLY_FROM = "2024-09-22T00:00:00Z";
+const FOUR_HOURLY_FROM = "2025-02-28T00:00:00Z";
+
+/** UTC days with no readings, [first, after last). Approximates the real gaps. */
+export const GAPS = [
+  ["2024-10-09", "2024-12-06"],
+  ["2024-12-14", "2025-01-01"],
+  ["2025-01-09", "2025-02-01"],
+  ["2025-02-09", "2025-02-28"],
+  ["2026-07-10", "2026-07-15"],
+  ["2026-08-27", "2026-09-11"],
+];
+
+/** Readings in this range were inserted after the one at insertedAfter. */
+export const BACKFILL = {
+  from: "2025-07-26T00:00:00Z",
+  to: "2025-08-17T04:00:00Z",
+  insertedAfter: "2025-09-06T16:00:00Z",
+};
+
+const FIRST_ID = 10;
+export const UNUSED_IDS = [37, 38, 39, 40, 1335, 2698, 2699];
 
 // Central DST changes: 02:00 CST -> 03:00 CDT in March, 02:00 CDT -> 01:00 CST in November.
+// None falls on a scheduled slot, so each adds a reading.
 export const DST_BOUNDARY_READINGS = [
   // 2025-03-09, spring forward at 08:00Z. The day runs 06:00Z to 05:00Z (23 hours).
   ["2025-03-09T05:59:59Z", "Yellow Flag"], // 23:59:59 CST, still 8 March
@@ -50,10 +81,7 @@ export const DST_BOUNDARY_READINGS = [
   ["2026-11-02T05:59:59Z", "Double Red Flag"],
 ];
 
-/** A UTC day with no readings, as after a scraper outage. */
-export const OUTAGE_DAY = "2025-06-15";
-
-const SLOT_MS = 4 * 3_600_000;
+const HOUR_MS = 3_600_000;
 
 function mulberry32(seed) {
   return () => {
@@ -76,44 +104,87 @@ function pick(random) {
 
 export const toStored = (ms) => `${new Date(ms).toISOString().slice(0, 19)}Z`;
 
+const dayStart = (date) => Date.parse(`${date}T00:00:00Z`);
+const inGap = (ms) => GAPS.some(([first, after]) => ms >= dayStart(first) && ms < dayStart(after));
+
+/** @typedef {{ flag_type: string, date_time: string }} Reading */
+/** @typedef {{ id: number, flag_type: string, date_time: string }} Row */
+
 /**
- * Returns readings from `start` up to and including the last scheduled slot
- * at or before `end`, ordered by time and numbered from 1.
+ * Returns readings from the first reading up to `end`, ordered by time, with
+ * ids in the order Azure would have inserted them.
+ * @returns {Row[]}
  */
-export function generateReadings({ start = DEFAULT_START, end = new Date().toISOString(), seed = 20250228 } = {}) {
+export function generateReadings({ end = new Date().toISOString(), seed = 20240915 } = {}) {
   const random = mulberry32(seed);
-  const first = Math.ceil(Date.parse(start) / SLOT_MS) * SLOT_MS;
-  const last = Math.floor(Date.parse(end) / SLOT_MS) * SLOT_MS;
-  const readings = [];
+  const last = Date.parse(end);
+  const times = new Set();
+
+  // Manual and test runs: a burst in the first minutes, then scattered.
+  const first = Date.parse(FIRST_READING);
+  times.add(first);
+  for (let index = 0; index < 6; index++) times.add(first + Math.floor(random() * 600) * 1000);
+  const manualSpan = Date.parse(MANUAL_RUNS_UNTIL) - first;
+  for (let index = 0; index < 24; index++) times.add(first + Math.floor(random() * manualSpan / 1000) * 1000);
+
+  // The schedule.
+  const switchover = Date.parse(FOUR_HOURLY_FROM);
+  for (let ms = Date.parse(TWO_HOURLY_FROM); ms <= last; ms += (ms < switchover ? 2 : 4) * HOUR_MS) times.add(ms);
+
+  const explicit = new Map(DST_BOUNDARY_READINGS.map(([dateTime, flagType]) => [Date.parse(dateTime), flagType]));
+  for (const ms of explicit.keys()) times.add(ms);
+
   let flag = "Yellow Flag";
+  const readings = [...times]
+    .filter((ms) => ms <= last && !inGap(ms))
+    .sort((a, b) => a - b)
+    .map((ms) => {
+      if (explicit.has(ms)) return { flag_type: explicit.get(ms), date_time: toStored(ms) };
+      // Flags persist for a while, as on the beach.
+      if (random() < 0.22) flag = pick(random);
+      return { flag_type: flag, date_time: toStored(ms) };
+    });
 
-  for (let ms = first; ms <= last; ms += SLOT_MS) {
-    if (toStored(ms).startsWith(OUTAGE_DAY)) continue;
-    // Flags persist for a while, as on the beach.
-    if (random() < 0.22) flag = pick(random);
-    readings.push({ flag_type: flag, date_time: toStored(ms) });
+  return withInsertionIds(readings);
+}
+
+/**
+ * @param {Reading[]} readings
+ * @returns {Row[]}
+ */
+function withInsertionIds(readings) {
+  const backfilled = (reading) => reading.date_time >= BACKFILL.from && reading.date_time <= BACKFILL.to;
+  const onTime = readings.filter((reading) => !backfilled(reading));
+  let at = onTime.findIndex((reading) => reading.date_time > BACKFILL.insertedAfter);
+  if (at === -1) at = onTime.length;
+  const inserted = [...onTime.slice(0, at), ...readings.filter(backfilled), ...onTime.slice(at)];
+
+  const unused = new Set(UNUSED_IDS);
+  /** @type {Map<Reading, number>} */
+  const ids = new Map();
+  let id = FIRST_ID;
+  for (const reading of inserted) {
+    while (unused.has(id)) id++;
+    ids.set(reading, id++);
   }
-
-  for (const [dateTime, flagType] of DST_BOUNDARY_READINGS) {
-    const ms = Date.parse(dateTime);
-    if (ms >= Date.parse(start) && ms <= last) readings.push({ flag_type: flagType, date_time: dateTime });
-  }
-
-  readings.sort((a, b) => (a.date_time < b.date_time ? -1 : a.date_time > b.date_time ? 1 : 0));
-  return readings.map((reading, index) => ({ id: index + 1, ...reading }));
+  return readings.map((reading) => ({ id: /** @type {number} */ (ids.get(reading)), ...reading }));
 }
 
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
-/** SQL that replaces every row of flag_data, in statements well under D1's size limit. */
-export function toSql(readings, { chunk = 400 } = {}) {
-  const statements = ["DELETE FROM flag_data;"];
-  for (let index = 0; index < readings.length; index += chunk) {
-    const values = readings
+/**
+ * SQL that inserts the readings in id order, in statements well under D1's
+ * size limit. With replace, it first deletes every existing row.
+ */
+export function toSql(readings, { chunk = 400, replace = true } = {}) {
+  const ordered = [...readings].sort((a, b) => a.id - b.id);
+  const statements = replace ? ["DELETE FROM flag_data;"] : [];
+  for (let index = 0; index < ordered.length; index += chunk) {
+    const values = ordered
       .slice(index, index + chunk)
-      .map((row) => `(${row.id}, ${quote(row.flag_type)}, ${quote(row.date_time)})`)
+      .map((row) => `(${quote(row.flag_type)}, ${quote(row.date_time)}, ${row.id})`)
       .join(",\n");
-    statements.push(`INSERT INTO flag_data (id, flag_type, date_time) VALUES\n${values};`);
+    statements.push(`INSERT INTO flag_data (flag_type, date_time, id) VALUES\n${values};`);
   }
   return `${statements.join("\n")}\n`;
 }
