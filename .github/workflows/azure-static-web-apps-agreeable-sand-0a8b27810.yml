@@ -1,13 +1,22 @@
 name: Azure Static Web Apps CI/CD
 
 on:
+  # Only the legacy Azure app lives in src/ and api/. Changes elsewhere (the
+  # Cloudflare Worker, migrations, docs) must not deploy to Azure or open an
+  # Azure staging environment.
   push:
     branches:
       - main
+    paths:
+      - "src/**"
+      - "api/**"
   pull_request:
     types: [opened, synchronize, reopened, closed]
     branches:
       - main
+    paths:
+      - "src/**"
+      - "api/**"
 
 jobs:
   build_and_deploy_job:
