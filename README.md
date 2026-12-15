@@ -48,7 +48,7 @@ npm run dev
 
 Then open <http://localhost:8787>.
 
-`db:seed:local` applies the migrations to the local database and replaces its rows with synthetic readings from `seed/generate.mjs`. Running it again replaces the data. The readings are shaped like the real table, so the app meets the same quirks locally. There are about 4,350 of them:
+`db:seed:local` applies the migrations to the local database and replaces its rows with synthetic readings from `seed/generate.mjs`. Running it again replaces the data. Wrangler stores the local database under the binding's `database_id`, so after that ID changes (as it did when the real IDs replaced the placeholders), run it again. The readings are shaped like the real table, so the app meets the same quirks locally. There are about 4,350 of them:
 - manual runs at odd minutes and seconds from 2024-09-15;
 - the scraper's schedule: every two hours from 2024-09-22, every four hours from 2025-02-28;
 - the real multi-day gaps;
@@ -187,7 +187,7 @@ Nothing in this repository deploys production or creates Cloudflare resources. M
 | production (top level, `--env=`) | `gsquared-pcb` | `gsquared-pcb-flags`, provisioned by Terraform | `https://pcb.gsquared.dev` only, attached by Terraform; `workers.dev` is off |
 | `preview` | `gsquared-pcb-preview` | `gsquared-pcb-flags-preview`, synthetic data only | `https://gsquared-pcb-preview.gsq2.workers.dev` |
 
-Both `database_id` values are placeholders. Wrangler would create a new database on deploy if the ID were missing. `scripts/check-config.mjs` refuses to migrate or deploy an environment until its ID is a real UUID, and refuses if preview and production share a name or ID. Every deploy and remote migration script runs it first.
+Both `database_id` values are the IDs of the databases that Terraform in the infra repository created on 2026-12-15. Wrangler would create a new database on deploy if an ID were missing. `scripts/check-config.mjs` refuses to migrate or deploy an environment whose ID is not a real UUID, and refuses if preview and production share a name or ID. Every deploy and remote migration script runs it first.
 
 ### Preview
 
@@ -195,7 +195,7 @@ The preview mirrors the portfolio's: a separate Worker on `workers.dev`, publish
 
 One-time setup, by the owner:
 
-1. Create the preview database `gsquared-pcb-flags-preview`. Terraform in the infra repository, next to the production database, is the recommended way. Put its ID in `env.preview` in `wrangler.jsonc`.
+1. Done: Terraform in the infra repository created the preview database `gsquared-pcb-flags-preview`, and its ID is in `env.preview` in `wrangler.jsonc`.
 2. Load the schema and the synthetic data: `npm run db:migrate:preview` then `npm run db:seed:preview`.
 3. Deploy once locally with `npm run deploy:preview`. Creating a Worker needs Workers Admin; later deploys do not.
 4. Create an account-owned API token with **Workers Editor on `gsquared-pcb-preview` only**. Deploying a Worker with a D1 binding needs no D1 permission. D1 permissions apply to every database in the account, production included, so CI never applies migrations. Add the token as the repository secret `CLOUDFLARE_API_TOKEN`, the account ID as the variable `CLOUDFLARE_ACCOUNT_ID`, and a `cloudflare-preview` environment.
@@ -207,7 +207,7 @@ From then on, every push to `main` passes the full check, deploys the preview an
 
 In order, each step approved by the owner:
 
-1. Provision `gsquared-pcb-flags` with Terraform (`provision_database` in `live/production/pcb`). Copy its `database_id` into the top-level D1 binding in `wrangler.jsonc`. `node scripts/check-config.mjs production` should pass.
+1. Done: Terraform (`live/production/pcb` in the infra repository) created `gsquared-pcb-flags`, and its ID is in the top-level D1 binding in `wrangler.jsonc`. `node scripts/check-config.mjs production` passes.
 2. `npm run db:migrate:production`
 3. Export `dbo.flag_data` as JSON (`id`, `flag_type`, `date_time`), as for the rehearsal, and keep the file outside the repository.
 4. Run `node scripts/import-export.mjs <export.json>`. Compare the totals it prints (rows, ids, first and last reading, per-flag counts) with the source.
