@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, apiJson, insertReadings, reading, resetReadings } from "./helpers";
 
 afterEach(() => {
@@ -152,6 +152,10 @@ describe("routing", () => {
 });
 
 describe("schema", () => {
+  beforeEach(async () => {
+    await resetReadings();
+  });
+
   const insert = (flagType: string, dateTime: string) =>
     env.FLAGS.prepare("INSERT INTO flag_data (flag_type, date_time) VALUES (?1, ?2)").bind(flagType, dateTime).run();
 
@@ -170,11 +174,21 @@ describe("schema", () => {
     await expect(insert(value, "2025-03-09T08:00:00Z")).rejects.toThrow(/CHECK constraint failed/);
   });
 
+  it("limits flag types to Azure's varchar(255)", async () => {
+    await expect(insert("F".repeat(256), "2025-03-09T09:00:00Z")).rejects.toThrow(/CHECK constraint failed/);
+    await expect(insert("F".repeat(255), "2025-03-09T09:00:00Z")).resolves.toBeTruthy();
+  });
+
+  it("rejects a second reading at the same instant", async () => {
+    await insert("Red Flag", "2025-03-09T10:00:00Z");
+    await expect(insert("Yellow Flag", "2025-03-09T10:00:00Z")).rejects.toThrow(/UNIQUE constraint failed/);
+  });
+
   it("accepts an unrecognised flag so a new upstream flag is still recorded", async () => {
     await expect(insert("Purple Flag", "2025-03-09T08:00:00Z")).resolves.toBeTruthy();
   });
 
-  it("orders text timestamps in time order through the index", async () => {
+  it("orders text timestamps in time order through the unique index", async () => {
     const plan = await env.FLAGS.prepare(
       "EXPLAIN QUERY PLAN SELECT id FROM flag_data ORDER BY date_time DESC, id DESC LIMIT 1",
     ).all<{ detail: string }>();

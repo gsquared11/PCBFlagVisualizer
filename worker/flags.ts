@@ -63,8 +63,9 @@ export function tableData(rows: Row[], { limit, offset }: TableDataParams) {
   const data = [];
   for (let index = total - 1 - offset; index >= 0 && data.length < limit; index--) {
     const [id, flagType, dateTime] = rows[index];
-    // Python returned the naive SQL datetime's isoformat(): UTC without a suffix.
-    data.push({ id, flag_type: flagType, date_time: dateTime.slice(0, 19) });
+    // Azure returned SELECT * in table order, with the naive SQL datetime's
+    // isoformat(): UTC without a suffix.
+    data.push({ flag_type: flagType, date_time: dateTime.slice(0, 19), id });
   }
   return {
     data,

@@ -59,7 +59,7 @@ async function verify() {
   assert.deepEqual(Object.keys(table.body), ['data', 'pagination']);
   assert.equal(table.body.pagination.limit, 1);
   if (seeded) {
-    assert.deepEqual(Object.keys(table.body.data[0]), ['id', 'flag_type', 'date_time']);
+    assert.deepEqual(Object.keys(table.body.data[0]), ['flag_type', 'date_time', 'id']);
     assert.ok(table.headers.get('x-data-latest'), 'freshness header');
   }
 
