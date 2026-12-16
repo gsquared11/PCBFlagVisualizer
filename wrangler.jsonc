@@ -3,7 +3,7 @@
   // Production, served only at https://pcb.gsquared.dev. Terraform in the
   // infra repository provisions the database and attaches that custom domain;
   // this file never declares or creates either. The old pcbflags.gsquared.dev
-  // name is retired with Azure, not attached here.
+  // name was retired with Azure on 2026-12-16.
   "name": "gsquared-pcb",
   "main": "worker/index.ts",
   // Deploy the Worker bundle minified, with its source maps so errors in
