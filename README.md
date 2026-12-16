@@ -89,12 +89,11 @@ The viewer shares gsquared.dev's design language, set out in the portfolio's `de
 
 Everything deployed is minified, at the owner's request: `scripts/build-assets.mjs` minifies the frontend (esbuild for JavaScript and CSS, html-minifier-terser for the page), and Wrangler minifies the Worker (`minify` in `wrangler.jsonc`). It also uploads the Worker's source maps (`upload_source_maps`), so errors in Workers logs point at the source; Cloudflare keeps them private and never serves them. `npm test` fails if either stops, and `scripts/check-worker.mjs` checks that what a deployment serves is minified. The rule (`scripts/minified.mjs`: no comments, no indented markup) is the portfolio's too.
 
-Merging deploys nothing. The owner deploys with a temporary token that has Account > Workers Scripts > Edit:
+[CI](.github/workflows/ci.yml) checks pull requests without deployment credentials. Each push to main that passes checks deploys the latest main commit to Cloudflare. To retry, run CI on main in Actions. Revert through a pull request to roll back code.
 
-```bash
-npm run deploy:production
-node scripts/check-worker.mjs https://pcb.gsquared.dev --weather
-```
+The GitHub environment `cloudflare-production` allows only the main branch. Set `CLOUDFLARE_ACCOUNT_ID` as an environment variable and `CLOUDFLARE_API_TOKEN` as an environment secret with Workers Scripts Edit on the target account. Only the publish step receives the token. Rotate it in the environment when needed.
+
+After publishing, verify with `node scripts/check-worker.mjs https://pcb.gsquared.dev --weather`. The deploy job does not run schema migrations.
 
 A new migration goes first, with a temporary Account > D1 > Edit token: `npm run db:migrate:production`. Apply it to the scraper's smoke-test database, `gsquared-pcb-flags-preview`, as well.
 
