@@ -62,6 +62,25 @@ function cacheKey(url: URL, key: Record<string, string>): Request {
   return new Request(target.toString(), { method: "GET" });
 }
 
+/** The JSON body cached in this data center under `key`, or computed and cached for `ttl` seconds. */
+async function cachedJson(
+  key: Request,
+  ttl: number,
+  ctx: ExecutionContext,
+  compute: () => Promise<unknown>,
+): Promise<{ body: string; hit: boolean }> {
+  const cache = caches.default;
+  const cached = await (await cache.match(key))?.text();
+  if (cached !== undefined) return { body: cached, hit: true };
+
+  const body = JSON.stringify(await compute());
+  const stored = new Response(body, {
+    headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` },
+  });
+  ctx.waitUntil(cache.put(key, stored));
+  return { body, hit: false };
+}
+
 function freshnessHeaders(headers: Headers, latest: LatestReading | null, version: string) {
   headers.set("X-Data-Version", version);
   if (latest) headers.set("X-Data-Latest", latest.date_time);
@@ -75,24 +94,15 @@ async function serveData(route: DataRoute, request: Request, env: Env, ctx: Exec
   const latest = await latestReading(db);
   const version = dataVersion(latest);
   const key = cacheKey(url, { ...planned.key, v: version });
-  const cache = caches.default;
-
-  let body = await (await cache.match(key))?.text();
-  const hit = body !== undefined;
-  if (!hit) {
-    body = JSON.stringify(planned.run(await loadSnapshot(db, version, url.origin, ctx, now)));
-    const stored = new Response(body, {
-      headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${DATA_EDGE_TTL}` },
-    });
-    ctx.waitUntil(cache.put(key, stored));
-  }
+  const { body, hit } = await cachedJson(key, DATA_EDGE_TTL, ctx, async () =>
+    planned.run(await loadSnapshot(db, version, url.origin, ctx, now)),
+  );
 
   const headers = new Headers({
     "Content-Type": "application/json",
     "Cache-Control": `public, max-age=${DATA_BROWSER_TTL}`,
     "X-Cache": hit ? "HIT" : "MISS",
     "X-D1-Rows-Read": String(db.rowsRead),
-    "X-D1-Queries": String(db.queries),
   });
   freshnessHeaders(headers, latest, version);
   return new Response(body, { headers });
@@ -125,26 +135,16 @@ async function serveWeather(request: Request, env: Env, ctx: ExecutionContext, n
   const range = parseWeatherRange(url.searchParams, now);
   const source = weatherSource(range, now);
   const key = cacheKey(url, { from: formatInstant(range.from), to: formatInstant(range.to), source });
-  const cache = caches.default;
-
-  let body = await (await cache.match(key))?.text();
-  const hit = body !== undefined;
-  if (!hit) {
-    body = JSON.stringify(
-      await weatherData(range, {
-        now,
-        fetch: (input, init) => fetch(input, init),
-        timeoutMs: Number(env.WEATHER_TIMEOUT_MS ?? 6000),
-        attempts: Number(env.WEATHER_ATTEMPTS ?? 2),
-        backoffMs: Number(env.WEATHER_BACKOFF_MS ?? 250),
-      }),
-    );
-    const ttl = source === "forecast" ? FORECAST_EDGE_TTL : ARCHIVE_EDGE_TTL;
-    const stored = new Response(body, {
-      headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` },
-    });
-    ctx.waitUntil(cache.put(key, stored));
-  }
+  const ttl = source === "forecast" ? FORECAST_EDGE_TTL : ARCHIVE_EDGE_TTL;
+  const { body, hit } = await cachedJson(key, ttl, ctx, () =>
+    weatherData(range, {
+      now,
+      fetch: (input, init) => fetch(input, init),
+      timeoutMs: Number(env.WEATHER_TIMEOUT_MS ?? 6000),
+      attempts: Number(env.WEATHER_ATTEMPTS ?? 2),
+      backoffMs: Number(env.WEATHER_BACKOFF_MS ?? 250),
+    }),
+  );
 
   return new Response(body, {
     headers: {

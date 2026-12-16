@@ -30,7 +30,7 @@
     {
       "binding": "FLAGS",
       "database_name": "gsquared-pcb-flags",
-      // Created by Terraform in the infra repository (live/production/pcb).
+      // Created by Terraform in the private infrastructure repository.
       // With an ID set, Wrangler binds this database and never provisions one.
       "database_id": "59cfb2e5-6c93-4ae0-9c5a-efab01410cd5",
       "migrations_dir": "migrations"

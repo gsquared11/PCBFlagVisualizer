@@ -5,7 +5,7 @@ import { compactLegend, destroyChart, isCompact, lineSeries, renderChart, tickFo
 import { beachDayRange, formatDate, formatTime, hourKey, hourLabels, todayAtBeach } from "./dates.js";
 import { emptyNode, h, showError, summaryCard } from "./dom.js";
 import { countFlagChanges, getFlagMeta, mostCommonFlag, mostSevereFlag, severityLabel } from "./flags.js";
-import { formatNumber, formatRange, isNumber, max, min, sum } from "./format.js";
+import { formatNumber, formatRange, isNumber, max } from "./format.js";
 
 export const dateInput = document.getElementById("flagDate");
 const dateError = document.getElementById("datepickerError");
@@ -102,7 +102,7 @@ function renderWeather(weather, flags) {
   const hourly = weather.hourly_data || [];
   const marine = weather.marine_data || [];
 
-  weatherSummary.replaceChildren(...summaryCards(weather.summary, hourly, marine));
+  weatherSummary.replaceChildren(...summaryCards(weather.summary, marine));
 
   if (!hourly.length && !marine.length) {
     destroyChart("weather");
@@ -113,16 +113,15 @@ function renderWeather(weather, flags) {
   renderWeatherChart(hourly, marine, flags);
 }
 
-function summaryCards(summary = {}, hourly = [], marine = []) {
+function summaryCards(summary = {}, marine = []) {
   const values = (rows, key) => rows.map((row) => row[key]).filter(isNumber);
-  const temps = values(hourly, "temperature");
   const waves = values(marine, "wave_height_ft");
   const currents = values(marine, "ocean_current_mph");
 
   return [
-    summaryCard("Air", formatRange(summary.temp_min, summary.temp_max, "°F") || formatRange(min(temps), max(temps), "°F"), "daily temperature range"),
-    summaryCard("Wind", `${formatNumber(summary.wind_max ?? max(values(hourly, "wind_speed")), 0)} mph`, `gusts to ${formatNumber(summary.wind_gust_max ?? max(values(hourly, "wind_gust")), 0)} mph`),
-    summaryCard("Rain", `${formatNumber(summary.precipitation_sum ?? sum(values(hourly, "precipitation")), 2)} in`, "daily total"),
+    summaryCard("Air", formatRange(summary.temp_min, summary.temp_max, "°F"), "daily temperature range"),
+    summaryCard("Wind", `${formatNumber(summary.wind_max, 0)} mph`, `gusts to ${formatNumber(summary.wind_gust_max, 0)} mph`),
+    summaryCard("Rain", isNumber(summary.precipitation_sum) ? `${formatNumber(summary.precipitation_sum, 2)} in` : "N/A", "daily total"),
     summaryCard("Surf", waves.length ? `${formatNumber(max(waves), 1)} ft` : "N/A", currents.length ? `current ${formatNumber(max(currents), 1)} mph` : "marine forecast unavailable"),
   ];
 }

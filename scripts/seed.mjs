@@ -4,7 +4,6 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { generateReadings, toSql, FLAG_TYPES } from '../seed/generate.mjs';
 
-const location = ['--local'];
 const wrangler = (...args) => {
   // d1 execute prints a result per statement; show Wrangler's output only on failure.
   const result = spawnSync('npx', ['wrangler', ...args], {
@@ -23,8 +22,8 @@ await mkdir('seed', { recursive: true });
 const file = 'seed/local.sql';
 await writeFile(file, toSql(readings));
 
-wrangler('d1', 'migrations', 'apply', 'FLAGS', ...location);
-wrangler('d1', 'execute', 'FLAGS', ...location, '--file', file, '--yes');
+wrangler('d1', 'migrations', 'apply', 'FLAGS', '--local');
+wrangler('d1', 'execute', 'FLAGS', '--local', '--file', file, '--yes');
 
 const types = new Set(readings.map((reading) => reading.flag_type));
 console.log(

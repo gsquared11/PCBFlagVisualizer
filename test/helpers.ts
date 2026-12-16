@@ -27,7 +27,6 @@ export async function insertReadings(readings: Reading[]): Promise<number[]> {
       ),
     );
   }
-  if (!readings.length) nextId += 1000;
   return ids;
 }
 

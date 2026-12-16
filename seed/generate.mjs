@@ -12,8 +12,8 @@
 // - ids in insertion order, not time order: 2025-07-26 to 2025-08-17 was
 //   backfilled after the 2025-09-06T16:00Z reading, and some ids were never
 //   used;
-// - every flag type the scraper writes, including No Flag, which Azure has
-//   never stored;
+// - every flag type the scraper writes, including No Flag, which Azure never
+//   stored;
 // - extra readings either side of Central midnight and inside the skipped and
 //   repeated hours of every DST change with data (2025 and 2026).
 
@@ -29,13 +29,13 @@ export const FLAG_TYPES = [
 // Relative frequency of each flag after a change.
 const WEIGHTS = [1, 14, 2, 5, 1, 2];
 
-export const FIRST_READING = "2024-09-15T17:58:00Z";
+const FIRST_READING = "2024-09-15T17:58:00Z";
 const MANUAL_RUNS_UNTIL = "2024-10-07T00:00:00Z";
 const TWO_HOURLY_FROM = "2024-09-22T00:00:00Z";
 const FOUR_HOURLY_FROM = "2025-02-28T00:00:00Z";
 
 /** UTC days with no readings, [first, after last). Approximates the real gaps. */
-export const GAPS = [
+const GAPS = [
   ["2024-10-09", "2024-12-06"],
   ["2024-12-14", "2025-01-01"],
   ["2025-01-09", "2025-02-01"],
@@ -45,14 +45,14 @@ export const GAPS = [
 ];
 
 /** Readings in this range were inserted after the one at insertedAfter. */
-export const BACKFILL = {
+const BACKFILL = {
   from: "2025-07-26T00:00:00Z",
   to: "2025-08-17T04:00:00Z",
   insertedAfter: "2025-09-06T16:00:00Z",
 };
 
 const FIRST_ID = 10;
-export const UNUSED_IDS = [37, 38, 39, 40, 1335, 2698, 2699];
+const UNUSED_IDS = [37, 38, 39, 40, 1335, 2698, 2699];
 
 // Central DST changes: 02:00 CST -> 03:00 CDT in March, 02:00 CDT -> 01:00 CST in November.
 // None falls on a scheduled slot, so each adds a reading.
@@ -102,7 +102,7 @@ function pick(random) {
   return FLAG_TYPES[FLAG_TYPES.length - 1];
 }
 
-export const toStored = (ms) => `${new Date(ms).toISOString().slice(0, 19)}Z`;
+const toStored = (ms) => `${new Date(ms).toISOString().slice(0, 19)}Z`;
 
 const dayStart = (date) => Date.parse(`${date}T00:00:00Z`);
 const inGap = (ms) => GAPS.some(([first, after]) => ms >= dayStart(first) && ms < dayStart(after));
@@ -112,7 +112,7 @@ const inGap = (ms) => GAPS.some(([first, after]) => ms >= dayStart(first) && ms 
 
 /**
  * Returns readings from the first reading up to `end`, ordered by time, with
- * ids in the order Azure would have inserted them.
+ * ids in insertion order, as Azure assigned them.
  * @returns {Row[]}
  */
 export function generateReadings({ end = new Date().toISOString(), seed = 20240915 } = {}) {

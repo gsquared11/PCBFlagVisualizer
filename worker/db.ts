@@ -6,7 +6,6 @@ import { parseStoredUtc } from "./time";
  */
 export class FlagsDb {
   rowsRead = 0;
-  queries = 0;
 
   constructor(private readonly d1: D1Database) {}
 
@@ -22,7 +21,6 @@ export class FlagsDb {
   }
 
   private count(meta: D1Meta) {
-    this.queries += 1;
     this.rowsRead += meta.rows_read ?? 0;
   }
 }

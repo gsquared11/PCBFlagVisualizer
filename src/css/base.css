@@ -50,11 +50,10 @@
   --on-flag:       #ffffff;
   --on-flag-light: #0e1c2b;   /* text on green, yellow and gray */
 
-  /* The portfolio's focus ring, corners, block shade and pop */
+  /* The portfolio's focus ring, corners and block shade */
   --focus: #4a90e2;
   --radius: 8px;
   --block-shade: inset 0 2px 4px rgba(255, 255, 255, 0.48), inset 0 -10px 18px rgba(0, 0, 0, 0.08);
-  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --transition: 0.15s ease;
 
   --font-main: "Outfit Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;

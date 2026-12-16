@@ -12,13 +12,13 @@ import { TimeRange, formatInstant, parseRange } from "./time";
 const LATITUDE = 30.1766;
 const LONGITUDE = -85.8055;
 
-export const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
-export const ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive";
-export const MARINE_URL = "https://marine-api.open-meteo.com/v1/marine";
+const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
+const ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive";
+const MARINE_URL = "https://marine-api.open-meteo.com/v1/marine";
 
 const DAY_MS = 86_400_000;
 /** The widest range answered. The frontend asks for one day. */
-export const MAX_WEATHER_SPAN_MS = 7 * DAY_MS;
+const MAX_WEATHER_SPAN_MS = 7 * DAY_MS;
 /** Ranges ending more than this long ago come from the historical archive. */
 const ARCHIVE_AFTER_MS = 5 * DAY_MS;
 /** Open-Meteo forecasts 16 days ahead. */
@@ -46,7 +46,7 @@ const HOURLY_MARINE = [
   "sea_surface_temperature",
 ];
 
-export interface WeatherOptions {
+interface WeatherOptions {
   /** Per-attempt timeout. */
   timeoutMs: number;
   /** Attempts per upstream request, including the first. */
@@ -57,7 +57,7 @@ export interface WeatherOptions {
   fetch: typeof fetch;
 }
 
-export class UpstreamError extends HttpError {}
+class UpstreamError extends HttpError {}
 
 type Series = Record<string, unknown[] | undefined>;
 
@@ -66,7 +66,7 @@ interface OpenMeteoPayload {
   hourly_units?: Record<string, string>;
 }
 
-export type WeatherSource = "historical_weather" | "forecast";
+type WeatherSource = "historical_weather" | "forecast";
 
 export function parseWeatherRange(params: URLSearchParams, now: number): TimeRange {
   const range = parseRange(params, MAX_WEATHER_SPAN_MS);
@@ -171,7 +171,7 @@ function hoursIn(payload: OpenMeteoPayload, range: TimeRange): { index: number; 
   return hours;
 }
 
-export function buildHourlyWeather(payload: OpenMeteoPayload, range: TimeRange) {
+function buildHourlyWeather(payload: OpenMeteoPayload, range: TimeRange) {
   const hourly = payload.hourly;
   return hoursIn(payload, range).map(({ index, time }) => ({
     time,
@@ -187,7 +187,7 @@ export function buildHourlyWeather(payload: OpenMeteoPayload, range: TimeRange) 
   }));
 }
 
-export function buildHourlyMarine(payload: OpenMeteoPayload, range: TimeRange) {
+function buildHourlyMarine(payload: OpenMeteoPayload, range: TimeRange) {
   const hourly = payload.hourly;
   const units = payload.hourly_units ?? {};
   return hoursIn(payload, range).map(({ index, time }) => ({
@@ -223,7 +223,7 @@ function dominantDirection(rows: HourlyWeather[]): number | null {
 }
 
 /** The range's summary, computed from its hours. */
-export function buildSummary(hourly: HourlyWeather[]) {
+function buildSummary(hourly: HourlyWeather[]) {
   const precipitation = numbers(hourly, "precipitation");
   return {
     // WMO codes rise with severity, so the largest is the day's most severe weather.

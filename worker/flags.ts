@@ -6,9 +6,9 @@ import { HttpError } from "./http";
 import { Row, lowerBound } from "./snapshot";
 import { DATA_START_UTC, TimeRange, formatInstant } from "./time";
 
-export const DEFAULT_LIMIT = 100;
+const DEFAULT_LIMIT = 100;
 /** Larger requests are clamped; the effective limit is echoed in pagination. */
-export const MAX_LIMIT = 1000;
+const MAX_LIMIT = 1000;
 /** The widest range /api/readings answers. The frontend asks for one day. */
 export const MAX_READINGS_SPAN_MS = 31 * 86_400_000;
 
@@ -19,13 +19,13 @@ interface Reading {
 
 // ---------------------------------------------------------------- table-data
 
-export interface TableDataParams {
+interface TableDataParams {
   limit: number;
   offset: number;
 }
 
 function parseCount(name: string, value: string | null, fallback: number, minimum: number): number {
-  // An empty value means the default, as in the Azure API.
+  // An empty value means the default.
   if (value === null || value === "") return fallback;
   const text = value.trim();
   if (!/^[+-]?\d+$/.test(text)) throw new HttpError(400, `${name} must be an integer`);

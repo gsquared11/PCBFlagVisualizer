@@ -3,7 +3,7 @@ import { apiGet } from "./api.js";
 import { DateTime, beachDayRange, formatDate, formatDateTime, formatTime } from "./dates.js";
 import { h, statNode } from "./dom.js";
 import { getFlagMeta, removeFlagClasses, severityLabel } from "./flags.js";
-import { formatNumber, isNumber, sum } from "./format.js";
+import { formatNumber, isNumber } from "./format.js";
 
 const card = document.getElementById("currentFlagCondition");
 const flagpole = document.getElementById("flagpole");
@@ -54,10 +54,9 @@ async function refreshCurrentConditions() {
 
   try {
     const weather = await apiGet(API.weatherData, beachDayRange(today));
-    const hourly = weather.hourly_data || [];
-    const current = nearestTimedRow(hourly, now);
+    const current = nearestTimedRow(weather.hourly_data || [], now);
     const marine = nearestTimedRow(weather.marine_data || [], now);
-    const rain = weather.summary?.precipitation_sum ?? sum(hourly.map((row) => row.precipitation).filter(isNumber));
+    const rain = weather.summary?.precipitation_sum;
 
     conditionsTime.textContent = current?.time ? `Near ${formatTime(current.time)}` : formatDate(today);
     showConditions(current?.wind_speed, current?.wind_gust, marine?.wave_height_ft, rain);

@@ -111,12 +111,10 @@ describe("caching", () => {
 });
 
 describe("routing", () => {
-  it("returns 404 JSON for unknown API paths, including the retired Central-time routes", async () => {
-    for (const path of ["/api/does-not-exist", "/api/flags-by-day?date=2025-11-30", "/api/flag-distribution", "/api/all-time-flag-distribution"]) {
-      const { status, body } = await apiJson(path);
-      expect(status, path).toBe(404);
-      expect(body).toEqual({ error: "Not found" });
-    }
+  it("returns 404 JSON for unknown API paths", async () => {
+    const { status, body } = await apiJson("/api/does-not-exist");
+    expect(status).toBe(404);
+    expect(body).toEqual({ error: "Not found" });
   });
 
   it("allows only GET", async () => {
@@ -177,7 +175,7 @@ describe("schema", () => {
     await expect(insert(value, "2025-03-09T08:00:00Z")).rejects.toThrow(/CHECK constraint failed/);
   });
 
-  it("limits flag types to Azure's varchar(255)", async () => {
+  it("limits flag types to 255 characters", async () => {
     await expect(insert("F".repeat(256), "2025-03-09T09:00:00Z")).rejects.toThrow(/CHECK constraint failed/);
     await expect(insert("F".repeat(255), "2025-03-09T09:00:00Z")).resolves.toBeTruthy();
   });

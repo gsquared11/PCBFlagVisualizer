@@ -1,10 +1,9 @@
 // One ordered read of flag_data per data version, shared by every route.
 //
-// The table holds a few thousand rows and grows by six a day. The history and
-// both distributions need nearly all of them, so reading the table once and
-// deriving every response from that copy costs fewer D1 rows than one query
-// per route. Lookups go: this isolate's memory, then this data center's
-// Cache API, then D1.
+// The table holds a few thousand rows and grows by six a day. The flag history
+// needs nearly all of them, so reading the table once and deriving every
+// response from that copy costs fewer D1 rows than one query per route.
+// Lookups go: this isolate's memory, then this data center's Cache API, then D1.
 
 import { FlagsDb } from "./db";
 
@@ -53,11 +52,6 @@ export function loadSnapshot(db: FlagsDb, version: string, origin: string, ctx: 
     if (memo?.rows === rows) memo = null;
   });
   return rows;
-}
-
-/** Test hook: forget the in-memory copy. */
-export function resetSnapshotMemo() {
-  memo = null;
 }
 
 /** Index of the first row whose date_time is at or after `dateTime`. */
