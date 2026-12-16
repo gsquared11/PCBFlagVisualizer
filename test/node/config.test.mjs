@@ -12,8 +12,9 @@ test('Terraform owns the domain: no routes and no workers.dev or preview URLs', 
   assert.equal(config.preview_urls, false);
 });
 
-test('the Worker deploys minified', () => {
+test('the Worker deploys minified, with private source maps', () => {
   assert.equal(config.minify, true);
+  assert.equal(config.upload_source_maps, true);
 });
 
 test('FLAGS binds the Terraform-created production database', () => {
