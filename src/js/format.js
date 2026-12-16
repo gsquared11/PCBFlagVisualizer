@@ -19,10 +19,6 @@ export function isNumber(value) {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-export function min(values) {
-  return values.length ? Math.min(...values) : null;
-}
-
 export function max(values) {
   return values.length ? Math.max(...values) : null;
 }

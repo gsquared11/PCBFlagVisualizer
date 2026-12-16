@@ -89,9 +89,7 @@ async function verify() {
   await getJson('/api/table-data?limit=0', 400);
   await getJson('/api/readings', 400);
   await getJson('/api/weather-data', 400);
-  for (const retired of ['/api/flags-by-day?date=2025-11-02', '/api/flag-distribution', '/api/all-time-flag-distribution', '/api/not-a-route']) {
-    await getJson(retired, 404);
-  }
+  await getJson('/api/not-a-route', 404);
 
   if (process.argv.includes('--weather')) {
     const weather = await getJson(`/api/weather-data?${fallBack}`);

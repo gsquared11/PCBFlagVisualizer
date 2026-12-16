@@ -14,8 +14,10 @@ Notes for whoever changes or deploys the viewer. The [README](../README.md) cove
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Runs the site at <http://localhost:8787> in the local `workerd` runtime, with a local D1 database under `.wrangler/` |
+| `npm run build` | Builds the frontend into `dist-cloudflare/`, minified. `npm run dev`, `npm test` and deploys run it themselves |
+| `npm run db:migrate:local` | Applies new migrations to the local D1 database without reseeding it |
 | `npm run db:seed:local` | Applies the migrations locally and loads about 4,350 synthetic readings |
-| `npm test` | Vitest inside the Workers runtime against a migrated local D1, plus Node tests for the config, the frontend's time handling and the minified build |
+| `npm test` | Vitest inside the Workers runtime against a migrated local D1, plus Node tests for the config, the frontend's time handling, the design rules and the minified build |
 | `npm run check` | Everything CI runs: typecheck, tests, a deploy dry run and an HTTP smoke test of `wrangler dev` |
 | `npm run check:worker -- <URL>` | The HTTP smoke test against a deployed Worker. Add `--weather` to call Open-Meteo too. |
 | `npm run types` | Regenerates `worker/worker-configuration.d.ts` after a `wrangler.jsonc` change |

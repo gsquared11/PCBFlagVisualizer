@@ -2,7 +2,7 @@ import path from "node:path";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
-// The repository may hold the retired Azure app's .env; keep it out of tests.
+// Keep any local .env (such as Wrangler credentials) out of the Worker's bindings.
 process.env.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV = "false";
 
 export default defineConfig({

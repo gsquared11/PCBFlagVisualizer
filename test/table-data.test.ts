@@ -53,7 +53,7 @@ describe("/api/table-data", () => {
     }
   });
 
-  it("treats empty parameters as defaults, as Python did", async () => {
+  it("treats empty parameters as defaults", async () => {
     const { body } = await apiJson("/api/table-data?limit=&offset=");
     expect(body.pagination).toMatchObject({ limit: 100, offset: 0 });
   });
@@ -66,7 +66,7 @@ describe("/api/table-data", () => {
   });
 
   it.each(["limit=0", "limit=-1", "offset=-1", "limit=abc", "limit=1.5", "offset=2e3"])(
-    "rejects %s with a 400 and Python's error shape",
+    "rejects %s with a 400 and a JSON error",
     async (query) => {
       const { status, body } = await apiJson(`/api/table-data?${query}`);
       expect(status).toBe(400);

@@ -10,7 +10,7 @@ export function json(body: unknown, init: ResponseInit = {}): Response {
   return new Response(JSON.stringify(body), { ...init, headers });
 }
 
-/** The Python API's error shape: {"error": message}. */
+/** Every API error is JSON shaped {"error": message} and is never cached. */
 export function errorResponse(status: number, message: string): Response {
   return json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });
 }

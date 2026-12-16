@@ -46,7 +46,7 @@ The site gives each flag a severity from 0 to 7, and a month's hazard index is t
 
 ## Run it on your computer
 
-You'll need [Node.js](https://nodejs.org/) 22.19 or later. You don't need a Cloudflare account: the site runs locally with made-up sample readings.
+You'll need [Node.js](https://nodejs.org/) 22.19 or later in the 22 line, 24, or 26 and later. You don't need a Cloudflare account: the site runs locally with made-up sample readings.
 
 ```bash
 npm install

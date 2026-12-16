@@ -9,7 +9,6 @@
     "db:migrate:local": "wrangler d1 migrations apply FLAGS --local",
     "db:seed:local": "node scripts/seed.mjs",
     "db:migrate:production": "wrangler d1 migrations apply FLAGS --env= --remote",
-    "deploy:production": "wrangler deploy --env= --strict",
     "types": "CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false wrangler types worker/worker-configuration.d.ts",
     "typecheck": "tsc --noEmit -p worker && tsc --noEmit -p test",
     "test": "node scripts/build-assets.mjs && vitest run && node --test 'test/node/*.test.mjs'",
