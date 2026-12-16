@@ -97,9 +97,9 @@ After publishing, verify with `node scripts/check-worker.mjs https://pcb.gsquare
 
 A new migration goes first, with a temporary Account > D1 > Edit token: `npm run db:migrate:production`. Apply it to the scraper's smoke-test database, `gsquared-pcb-flags-preview`, as well.
 
-`node scripts/import-export.mjs <export.json> --after-id <highest id in D1>` checks an Azure export of `dbo.flag_data` and writes the rows above that id to `seed/import.sql`, for loading with `npx wrangler d1 execute FLAGS --env= --remote --file seed/import.sql`. It is only needed while Azure can still be switched back.
+`node scripts/import-export.mjs <export.json> --after-id <highest id in D1>` checks an Azure export of `dbo.flag_data` and writes the rows above that id to `seed/import.sql`, for loading with `npx wrangler d1 execute FLAGS --env= --remote --file seed/import.sql`. Azure was retired on 2026-12-16; its final export of 4,265 readings is archived privately, and this is how to load it.
 
 ## Notes
 
-- The frontend loads Luxon 3.7.2 and Chart.js 3.9.1 from a CDN and the Inter typeface from Google Fonts, so those must be reachable by clients.
-- The old Azure app keeps serving `pcbflags.gsquared.dev` until Azure is retired. Its code is at [3252ee0](https://github.com/gsquared11/PCBFlagVisualizer/tree/3252ee0).
+- The frontend loads Luxon 3.7.2 and Chart.js 3.9.1 from a CDN, so it must be reachable by clients. The Outfit typeface is served from this site.
+- The old Azure app and its `pcbflags.gsquared.dev` address were retired on 2026-12-16. Its code is at [3252ee0](https://github.com/gsquared11/PCBFlagVisualizer/tree/3252ee0).
