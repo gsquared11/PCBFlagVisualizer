@@ -76,7 +76,7 @@ Every data response is cached in the data center under a data version (the newes
 
 ## Deploying
 
-Everything deployed is minified, at the owner's request: `scripts/build-assets.mjs` minifies the frontend (esbuild for JavaScript and CSS, html-minifier-terser for the page), and Wrangler minifies the Worker (`minify` in `wrangler.jsonc`). `npm test` fails if either stops.
+Everything deployed is minified, at the owner's request: `scripts/build-assets.mjs` minifies the frontend (esbuild for JavaScript and CSS, html-minifier-terser for the page), and Wrangler minifies the Worker (`minify` in `wrangler.jsonc`). `npm test` fails if either stops, and `scripts/check-worker.mjs` checks that what a deployment serves is minified. The rule (`scripts/minified.mjs`: no comments, no indented markup) is the portfolio's too.
 
 Merging deploys nothing. The owner deploys with a temporary token that has Account > Workers Scripts > Edit:
 

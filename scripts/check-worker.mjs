@@ -12,6 +12,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { generateReadings, toSql } from '../seed/generate.mjs';
+import { isMinified } from './minified.mjs';
 
 const remote = process.argv.slice(2).find((arg) => !arg.startsWith('--'));
 const origin = remote ? remote.replace(/\/$/, '') : 'http://127.0.0.1:8788';
@@ -41,9 +42,13 @@ async function verify() {
     }
   }
 
-  const home = await get('/');
-  assert.match(await home.text(), /PCB Flag Data Visualizer/);
-  await get('/js/api.js');
+  // What is served, locally or deployed, is the minified build.
+  const page = await (await get('/')).text();
+  assert.match(page, /PCB Flag Data Visualizer/);
+  assert.ok(isMinified('index.html', page), '/ is not minified');
+  for (const path of ['/js/api.js', '/css/base.css']) {
+    assert.ok(isMinified(path, await (await get(path)).text()), `${path} is not minified`);
+  }
   await get('/no-such-page', 404);
 
   const freshness = await getJson('/api/freshness');
