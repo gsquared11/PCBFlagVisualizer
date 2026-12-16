@@ -1,4 +1,4 @@
-// Synthetic flag readings for local development and the preview database.
+// Synthetic flag readings for local development, the tests and the smoke test.
 // Never production data. Deterministic for a given end time, so tests and
 // local databases agree.
 //
