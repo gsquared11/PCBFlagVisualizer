@@ -46,11 +46,11 @@ The viewer shares gsquared.dev's design language, on its own dark page:
 
 [CI](../.github/workflows/ci.yml) checks pull requests without deployment credentials. Each push to `main` that passes checks deploys the latest `main` commit to Cloudflare. To retry, run CI on `main` in Actions. To roll back code, revert through a pull request.
 
-The GitHub environment `cloudflare-production` allows only the `main` branch. Set `CLOUDFLARE_ACCOUNT_ID` as an environment variable and `CLOUDFLARE_API_TOKEN` as an environment secret with Workers Scripts Edit on the target account. Only the publish step receives the token. Rotate it in the environment when needed.
+The GitHub environment `cloudflare-production` allows only the `main` branch. Set `CLOUDFLARE_ACCOUNT_ID` as an environment variable and `CLOUDFLARE_API_TOKEN` as an environment secret: an account API token with Workers Editor on the target account. Only the publish step receives the token. Rotate it in the environment when needed.
 
 After publishing, verify with `node scripts/check-worker.mjs https://pcb.gsquared.dev --weather`.
 
-The deploy job does not run schema migrations. A new migration goes first, with a temporary Account > D1 > Edit token: `npm run db:migrate:production`.
+The deploy job does not run schema migrations. A new migration goes first, with a temporary account API token that has D1 Edit, and `CLOUDFLARE_ACCOUNT_ID` set: `npm run db:migrate:production`.
 
 ### Minified builds
 
@@ -58,7 +58,7 @@ Everything deployed is minified. `scripts/build-assets.mjs` minifies the fronten
 
 ### Loading an Azure export
 
-`node scripts/import-export.mjs <export.json> --after-id <highest id in D1>` checks an Azure export of `dbo.flag_data` and writes the rows above that id to `seed/import.sql`, for loading with `npx wrangler d1 execute FLAGS --env= --remote --file seed/import.sql`. Azure was retired on 2026-12-16; its final export of 4,265 readings is archived privately, and this is how to load it.
+`node scripts/import-export.mjs <export.json> --after-id <highest id in D1>` checks an Azure export of `dbo.flag_data` and writes the rows above that id to `seed/import.sql`, for loading with `npx wrangler d1 execute FLAGS --env= --remote --file seed/import.sql` and the same kind of temporary token. Azure was retired on 2026-12-16; its final export of 4,265 readings is archived privately, and this is how to load it.
 
 ## Notes
 
