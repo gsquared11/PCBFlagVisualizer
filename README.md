@@ -6,7 +6,7 @@ See which beach warning flag is flying at Panama City Beach, Florida, and how th
 
 ![The site showing a Double Red Flag beside the current wind, gusts, surf and rain, above a December 2026 calendar of red and yellow days](docs/screenshot.webp)
 
-Panama City Beach flies colored flags to warn swimmers about the water. Before this site, only one forum kept a record of them, with no way to see patterns. A companion project, [PCBFlagScraper](https://github.com/gsquared11/PCBFlagScraper), reads the official flag every four hours, and this site turns those readings into a calendar and charts.
+Panama City Beach flies colored flags to warn swimmers about the water. A companion project, [PCBFlagScraper](https://github.com/gsquared11/PCBFlagScraper), reads the official flag every four hours, and this site turns those readings into a calendar and charts.
 
 > This is a personal project. It isn't affiliated with Panama City Beach and isn't a safety service: always follow the flags and lifeguards at the beach.
 
@@ -49,12 +49,12 @@ The site gives each flag a severity from 0 to 7, and a month's hazard index is t
 You'll need [Node.js](https://nodejs.org/) 22.19 or later in the 22 line, 24, or 26 and later. You don't need a Cloudflare account: the site runs locally with made-up sample readings.
 
 ```bash
-npm install
-npm run db:seed:local   # creates a local database with about 4,350 sample readings
+npm ci
+npm run db:seed:local   # replaces local readings with synthetic data
 npm run dev
 ```
 
-Then open <http://localhost:8787>. Weather still comes live from Open-Meteo, so that part needs an internet connection.
+Then open <http://localhost:8787>. To keep existing local readings, use `npm run db:migrate:local` instead of reseeding. The browser loads chart and date libraries from a CDN. Live weather needs Open-Meteo access.
 
 Before opening a pull request, run `npm run check`. It runs the same type checks, tests and smoke test as CI.
 
@@ -62,7 +62,7 @@ Before opening a pull request, run `npm run check`. It runs the same type checks
 
 - **The page** is plain HTML, CSS and JavaScript, with [Chart.js](https://www.chartjs.org/) for the charts and [Luxon](https://moment.github.io/luxon/) for dates. It shares its look with [gsquared.dev](https://gsquared.dev).
 - **The API** is a small [Cloudflare Worker](https://developers.cloudflare.com/workers/) written in TypeScript. It reads the flag readings from a [Cloudflare D1](https://developers.cloudflare.com/d1/) database and fetches weather from Open-Meteo.
-- **Deploys** are automatic: each push to `main` that passes CI goes live.
+- **Deploys** run automatically after checks pass on the latest `main` commit. Database migrations are a separate release step.
 
 ## More detail
 
