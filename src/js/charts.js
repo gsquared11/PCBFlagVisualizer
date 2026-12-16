@@ -6,8 +6,9 @@ export function applyChartDefaults() {
   const { defaults } = window.Chart;
   defaults.color = "#9fb2c6";
   defaults.borderColor = "rgba(255, 255, 255, 0.08)";
-  defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  defaults.font.family = "'Outfit Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
   defaults.font.size = 14;
+  defaults.font.weight = 500;
   defaults.maintainAspectRatio = false;
   defaults.plugins.legend.position = "bottom";
   Object.assign(defaults.plugins.legend.labels, { usePointStyle: true, boxWidth: 8, boxHeight: 7, padding: 16 });
@@ -16,6 +17,10 @@ export function applyChartDefaults() {
     borderColor: "rgba(255, 255, 255, 0.14)",
     borderWidth: 1,
     padding: 12,
+  });
+  // A chart drawn before Outfit has loaded redraws in it once it has.
+  document.fonts?.load("500 14px 'Outfit Variable'").then(() => {
+    for (const chart of Object.values(window.Chart.instances)) chart.update("none");
   });
 }
 
