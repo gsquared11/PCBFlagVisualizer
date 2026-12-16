@@ -47,7 +47,7 @@ Then open <http://localhost:8787>. Weather comes from Open-Meteo live, so that p
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Vitest inside the Workers runtime against a migrated local D1, plus Node tests for the config and the frontend's time handling |
+| `npm test` | Vitest inside the Workers runtime against a migrated local D1, plus Node tests for the config, the frontend's time handling and the minified build |
 | `npm run check` | Everything CI runs: typecheck, tests, a deploy dry run and an HTTP smoke test of `wrangler dev` |
 | `npm run check:worker -- <URL>` | The HTTP smoke test against a deployed Worker. Add `--weather` to call Open-Meteo too. |
 | `npm run types` | Regenerates `worker/worker-configuration.d.ts` after a `wrangler.jsonc` change |
@@ -75,6 +75,8 @@ The month and all-time counts on the Charts tab are computed in the browser from
 Every data response is cached in the data center under a data version (the newest reading and highest id), so a new reading invalidates it, and the table is read about once per new reading rather than once per visitor. Weather is cached for 10 minutes (forecast) or a day (archive). `/api/freshness` turns `stale` after 300 minutes without a reading.
 
 ## Deploying
+
+Everything deployed is minified, at the owner's request: `scripts/build-assets.mjs` minifies the frontend (esbuild for JavaScript and CSS, html-minifier-terser for the page), and Wrangler minifies the Worker (`minify` in `wrangler.jsonc`). `npm test` fails if either stops.
 
 Merging deploys nothing. The owner deploys with a temporary token that has Account > Workers Scripts > Edit:
 
