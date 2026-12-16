@@ -7,18 +7,14 @@
     "build": "node scripts/build-assets.mjs",
     "dev": "CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false wrangler dev --local",
     "db:migrate:local": "wrangler d1 migrations apply FLAGS --local",
-    "db:seed:local": "node scripts/seed.mjs --local",
-    "db:migrate:preview": "node scripts/check-config.mjs preview && wrangler d1 migrations apply FLAGS --env preview --remote",
-    "db:seed:preview": "node scripts/check-config.mjs preview && node scripts/seed.mjs --preview",
-    "db:migrate:production": "node scripts/check-config.mjs production && wrangler d1 migrations apply FLAGS --env= --remote",
-    "deploy:preview": "node scripts/check-config.mjs preview && wrangler deploy --env preview --strict",
-    "deploy:production": "node scripts/check-config.mjs production && wrangler deploy --env= --strict",
+    "db:seed:local": "node scripts/seed.mjs",
+    "db:migrate:production": "wrangler d1 migrations apply FLAGS --env= --remote",
+    "deploy:production": "wrangler deploy --env= --strict",
     "types": "CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false wrangler types worker/worker-configuration.d.ts",
     "typecheck": "tsc --noEmit -p worker && tsc --noEmit -p test",
     "test": "node scripts/build-assets.mjs && vitest run && node --test 'test/node/*.test.mjs'",
-    "measure": "node scripts/build-assets.mjs && vitest run test/rows-read.test.ts --silent=false",
     "check:worker": "node scripts/check-worker.mjs",
-    "check": "npm run typecheck && npm test && wrangler deploy --dry-run --env= && wrangler deploy --dry-run --env preview && node scripts/check-config.mjs && node scripts/check-worker.mjs"
+    "check": "npm run typecheck && npm test && wrangler deploy --dry-run --env= && node scripts/check-worker.mjs"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.11.3",

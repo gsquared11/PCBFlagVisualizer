@@ -1,8 +1,0 @@
-azure-functions
-pyodbc
-python-dateutil
-pytz
-python-dotenv
-requests
-pandas
-retry_requests

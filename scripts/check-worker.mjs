@@ -2,8 +2,7 @@
 //
 //   node scripts/check-worker.mjs            starts `wrangler dev` on a scratch
 //                                            local database seeded with synthetic data
-//   node scripts/check-worker.mjs <URL>      checks a deployed Worker; a
-//                                            workers.dev preview must also send noindex
+//   node scripts/check-worker.mjs <URL>      checks a deployed Worker
 //   add --weather to either form to call Open-Meteo as well
 //
 // Vitest calls the handler directly; this catches what only a running Worker
@@ -44,9 +43,6 @@ async function verify() {
 
   const home = await get('/');
   assert.match(await home.text(), /PCB Flag Data Visualizer/);
-  if (remote && new URL(origin).hostname.endsWith('.workers.dev')) {
-    assert.match(home.headers.get('x-robots-tag') || '', /noindex/, 'preview must send noindex');
-  }
   await get('/js/api.js');
   await get('/no-such-page', 404);
 
