@@ -59,7 +59,7 @@ function renderHazardTrend(history) {
     data: {
       labels: months.map((month) => month.label),
       datasets: [
-        lineSeries("Average hazard index", months.map((month) => month.averageSeverity), "#48b7cf", "rgba(72, 183, 207, 0.16)", "severity", points),
+        lineSeries("Average hazard index", months.map((month) => month.averageSeverity), "#00bfff", "rgba(0, 191, 255, 0.16)", "severity", points),
         lineSeries("High hazard share", months.map((month) => month.highHazardShare), "#d6504e", "rgba(214, 80, 78, 0.12)", "share", points),
       ],
     },

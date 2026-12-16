@@ -22,9 +22,8 @@
   padding: 0;
   background: var(--surface);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   color: var(--ink);
-  transition: background-color var(--transition), border-color var(--transition);
 }
 .calendar-nav-btn:hover {
   background: var(--surface-2);
@@ -57,7 +56,7 @@
 .calendar-day-header {
   padding: 0 0.6rem 0.2rem;
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink-2);
 }
 
@@ -71,7 +70,7 @@
   background: var(--surface-2);
   background-origin: border-box;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   color: var(--ink);
   text-align: left;
   transition: filter var(--transition), border-color var(--transition);
@@ -80,8 +79,10 @@
 .calendar-day:hover { border-color: var(--ink-3); }
 .calendar-day.has-flags:hover { filter: brightness(1.07); }
 
+/* Flag days are blocks, shaded as the portfolio's are. */
 .calendar-day.has-flags {
   border-color: transparent;
+  box-shadow: var(--block-shade);
   color: var(--on-flag);
 }
 
@@ -105,7 +106,7 @@
 .calendar-day.yellow-over-purple-flag .calendar-day-number { color: var(--on-flag-light); }
 
 .calendar-day-number {
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
@@ -113,7 +114,7 @@
 .calendar-day-meta {
   margin-top: auto;
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -152,22 +153,21 @@
   padding: 0 0.85rem;
   background: var(--surface);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   color: var(--ink);
   font: inherit;
 }
 
 .date-picker-controls button,
 .pagination button {
-  min-height: 48px;
-  padding: 0 1.4rem;
+  min-height: 44px;
+  padding: 0 18px;
   background: var(--accent);
   border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   color: var(--on-accent);
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
-  transition: background-color var(--transition), border-color var(--transition);
 }
 .date-picker-controls button:hover,
 .pagination button:hover:not(:disabled) {
@@ -220,7 +220,7 @@
   --flag-swatch: linear-gradient(180deg, var(--f-double-red) 0 43%, transparent 43% 57%, var(--f-double-red) 57%);
 }
 
-.flag-entry strong { font-weight: 600; }
+.flag-entry strong { font-weight: 700; }
 .flag-entry em {
   color: var(--ink-2);
   font-style: normal;

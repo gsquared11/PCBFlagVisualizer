@@ -1,7 +1,8 @@
 // Copies the frontend into the Workers assets directory, minified: every
 // JavaScript module and stylesheet with esbuild, the page with
-// html-minifier-terser. Paths and imports stay the same.
-import { cp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+// html-minifier-terser. Paths and imports stay the same. Outfit's font files
+// come from @fontsource-variable/outfit, as on gsquared.dev.
+import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { transform } from 'esbuild';
 import { minify } from 'html-minifier-terser';
@@ -13,6 +14,11 @@ await cp('src', output, {
   recursive: true,
   filter: (source) => !['.DS_Store', 'Thumbs.db'].includes(basename(source)),
 });
+
+await mkdir(join(output, 'fonts'));
+for (const font of ['outfit-latin-wght-normal.woff2', 'outfit-latin-ext-wght-normal.woff2']) {
+  await copyFile(join('node_modules/@fontsource-variable/outfit/files', font), join(output, 'fonts', font));
+}
 
 for (const name of await readdir(output, { recursive: true })) {
   const path = join(output, name);

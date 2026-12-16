@@ -28,20 +28,20 @@
 
 .ghost-button {
   min-height: 44px;
-  padding: 0 1.1rem;
+  padding: 0 18px;
   background: none;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
-  transition: background-color var(--transition), border-color var(--transition);
 }
 .ghost-button:hover:not(:disabled) {
   background: var(--surface-2);
   border-color: var(--ink-3);
 }
 .ghost-button:disabled {
+  box-shadow: none;
   color: var(--ink-3);
   cursor: not-allowed;
 }
@@ -77,7 +77,7 @@
   padding: 0 0.85rem;
   background: none;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   color: var(--ink);
   font-weight: 500;
   transition: background-color var(--transition), border-color var(--transition);
@@ -106,7 +106,9 @@
 .day-ribbon {
   position: relative;
   overflow-x: auto;
-  padding: 3px;
+  /* Room for the selected and focus rings, which a scrolling box would clip */
+  margin: -3px;
+  padding: 6px;
 }
 
 .ribbon-year {
@@ -120,7 +122,7 @@
   left: 0;
   width: max-content;
   margin: 0 0 0.3rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .ribbon-grid {
@@ -172,7 +174,7 @@
   color: var(--ink-2);
 }
 .ribbon-detail strong {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -226,6 +228,9 @@
   grid-template-columns: minmax(3.25rem, 0.5fr) repeat(6, minmax(3.5rem, 1fr));
   gap: 6px;
   overflow-x: auto;
+  /* Room for the selected and focus rings, which a scrolling box would clip */
+  margin: -6px;
+  padding: 6px;
 }
 
 .heatmap-axis {
@@ -234,7 +239,7 @@
   justify-content: center;
   min-height: 2rem;
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink-2);
 }
 .heatmap-day { justify-content: flex-start; }
@@ -244,12 +249,13 @@
   padding: 0.35rem;
   background: var(--surface-2);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   color: var(--on-flag);
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   transition: filter var(--transition);
 }
+.heatmap-cell:not(.empty) { box-shadow: var(--block-shade); }
 .heatmap-cell:not(.empty):hover { filter: brightness(1.07); }
 
 .heatmap-cell.selected {

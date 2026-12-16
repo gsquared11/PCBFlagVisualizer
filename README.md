@@ -74,6 +74,17 @@ The month and all-time counts on the Charts tab are computed in the browser from
 
 Every data response is cached in the data center under a data version (the newest reading and highest id), so a new reading invalidates it, and the table is read about once per new reading rather than once per visitor. Weather is cached for 10 minutes (forecast) or a day (archive). `/api/freshness` turns `stale` after 300 minutes without a reading.
 
+## Design
+
+The viewer shares gsquared.dev's design language, set out in the portfolio's `design.md`, on its own dark page:
+
+- Outfit Variable, served from this site: `scripts/build-assets.mjs` copies it from `@fontsource-variable/outfit`. Text is 500, labels and buttons 700, h3 800 and headings 900, with no tightened letter-spacing.
+- PCB Flags' tint on gsquared.dev, `#00bfff`, is the accent. Focus rings are 3px `#4a90e2` at a 3px offset.
+- Corners are 8px. Buttons are at least 44px tall, with a bold 14px label, and lift 2px on hover.
+- The logo and the flag-coloured days are blocks: 20% corners on the logo, and the portfolio's block shade on both. The title ends with a full stop, and the tab reads "<page> | g²".
+
+`test/node/design.test.mjs` fails if one of these drifts. Change a shared value in both repositories.
+
 ## Deploying
 
 Everything deployed is minified, at the owner's request: `scripts/build-assets.mjs` minifies the frontend (esbuild for JavaScript and CSS, html-minifier-terser for the page), and Wrangler minifies the Worker (`minify` in `wrangler.jsonc`). It also uploads the Worker's source maps (`upload_source_maps`), so errors in Workers logs point at the source; Cloudflare keeps them private and never serves them. `npm test` fails if either stops, and `scripts/check-worker.mjs` checks that what a deployment serves is minified. The rule (`scripts/minified.mjs`: no comments, no indented markup) is the portfolio's too.
