@@ -16,9 +16,9 @@ Notes for whoever changes or deploys the viewer. The [README](../README.md) cove
 | `npm run dev` | Runs the site at <http://localhost:8787> in the local `workerd` runtime, with a local D1 database under `.wrangler/` |
 | `npm run build` | Builds the frontend into `dist-cloudflare/`, minified. `npm run dev`, `npm test` and deploys run it themselves |
 | `npm run db:migrate:local` | Applies new migrations to the local D1 database without reseeding it |
-| `npm run db:seed:local` | Applies the migrations locally and loads about 4,350 synthetic readings |
+| `npm run db:seed:local` | Applies migrations and replaces local readings with synthetic data |
 | `npm test` | Vitest inside the Workers runtime against a migrated local D1, plus Node tests for the config, the frontend's time handling, the design rules and the minified build |
-| `npm run check` | Everything CI runs: typecheck, tests, a deploy dry run and an HTTP smoke test of `wrangler dev` |
+| `npm run check` | Runs type checks, tests, a deploy dry run and a local HTTP smoke test on port 8788 |
 | `npm run check:worker -- <URL>` | The HTTP smoke test against a deployed Worker. Add `--weather` to call Open-Meteo too. |
 | `npm run types` | Regenerates `worker/worker-configuration.d.ts` after a `wrangler.jsonc` change |
 
@@ -52,17 +52,18 @@ The GitHub environment `cloudflare-production` allows only the `main` branch. Se
 
 After publishing, verify with `node scripts/check-worker.mjs https://pcb.gsquared.dev --weather`.
 
-The deploy job does not run schema migrations. A new migration goes first, with a temporary account API token that has D1 Edit, and `CLOUDFLARE_ACCOUNT_ID` set: `npm run db:migrate:production`.
+The deploy job does not run migrations. Test a new migration locally and check compatibility with both Workers and the scraper's test schema. Confirm a recoverable backup and approval for the selected database before running `npm run db:migrate:production` with a temporary D1 Edit token and `CLOUDFLARE_ACCOUNT_ID`. Apply compatible additions before releasing dependent code. Reverting a Worker leaves D1 unchanged.
 
 ### Minified builds
 
 Everything deployed is minified. `scripts/build-assets.mjs` minifies the frontend (esbuild for JavaScript and CSS, html-minifier-terser for the page), and Wrangler minifies the Worker (`minify` in `wrangler.jsonc`). Wrangler also uploads the Worker's source maps (`upload_source_maps`), so errors in Workers logs point at the source; Cloudflare keeps them private and never serves them. `npm test` fails if either stops, and `scripts/check-worker.mjs` checks that what a deployment serves is minified. The rule in `scripts/minified.mjs` (no comments, no indented markup) is the portfolio's too.
 
-### Loading an Azure export
+### Recovering missing readings
 
-`node scripts/import-export.mjs <export.json> --after-id <highest id in D1>` checks an Azure export of `dbo.flag_data` and writes the rows above that id to `seed/import.sql`, for loading with `npx wrangler d1 execute FLAGS --env= --remote --file seed/import.sql` and the same kind of temporary token. Azure was retired on 2026-12-16; its final export of 4,265 readings is archived privately, and this is how to load it.
+For an approved recovery, [the import helper](../scripts/import-export.mjs) accepts a JSON array in the original export format. Keep data files outside Git. Rehearse in an isolated local database first. The helper's local mode without an ID cutoff replaces local rows.
 
-## Notes
+To prepare a missing tail, run `node scripts/import-export.mjs <export.json> --after-id <highest-id>`. Inspect the ignored `seed/import.sql` and reconcile counts and timestamps before loading anything. This cutoff skips gaps below the highest ID. The inserts reject duplicates. Verify [freshness](api.md#reading-freshness-and-errors) and the next scheduled reading after recovery.
 
-- The frontend loads Luxon 3.7.2 and Chart.js 3.9.1 from a CDN, so it must be reachable by clients. The Outfit typeface is served from this site.
-- The old Azure app and its `pcbflags.gsquared.dev` address were retired on 2026-12-16. Its code is at [3252ee0](https://github.com/gsquared11/PCBFlagVisualizer/tree/3252ee0).
+## Browser dependencies
+
+The page loads Luxon and Chart.js from jsDelivr. Check their pinned URLs in [index.html](../src/index.html) when updating dependencies. The site serves Outfit locally.
