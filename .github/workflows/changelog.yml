@@ -1,0 +1,34 @@
+name: Changelog
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: changelog-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check agent label and conventional PR title
+        run: |
+          node <<'JS'
+          const {pull_request: pr} = JSON.parse(require('node:fs').readFileSync(process.env.GITHUB_EVENT_PATH))
+          const labels = pr.labels.map(l => l.name).filter(s => /^agent(?:$|:)/i.test(s))
+          const marked = /^(agent|codex|copilot|claude)\//i.test(pr.head.ref) ||
+            /^(copilot-swe-agent|chatgpt-codex-connector|claude)\[bot\]$/i.test(pr.user.login) ||
+            /^Agent: \S/im.test(pr.body || '')
+          if (!labels.length && !marked) process.exit(0)
+          if (labels.length !== 1 || !/^agent:[a-z0-9][a-z0-9 ._-]{0,39}$/i.test(labels[0])) {
+            console.error('Add one named agent label such as agent:Codex. See AGENTS.md.')
+            process.exitCode = 1
+          }
+          if (!/^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)(\([^)]+\))?!?: \S/.test(pr.title)) {
+            console.error('Start the PR title with a conventional type and summary. See AGENTS.md.')
+            process.exitCode = 1
+          }
+          JS
