@@ -18,6 +18,8 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.11.3",
+    "esbuild": "0.28.2",
+    "html-minifier-terser": "7.2.0",
     "luxon": "3.7.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",

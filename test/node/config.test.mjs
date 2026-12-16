@@ -12,6 +12,10 @@ test('Terraform owns the domain: no routes and no workers.dev or preview URLs', 
   assert.equal(config.preview_urls, false);
 });
 
+test('the Worker deploys minified', () => {
+  assert.equal(config.minify, true);
+});
+
 test('FLAGS binds the Terraform-created production database', () => {
   assert.deepEqual(config.d1_databases.map((binding) => binding.binding), ['FLAGS']);
   const [flags] = config.d1_databases;

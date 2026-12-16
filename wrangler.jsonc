@@ -6,6 +6,8 @@
   // name is retired with Azure, not attached here.
   "name": "gsquared-pcb",
   "main": "worker/index.ts",
+  // Deploy the Worker bundle minified.
+  "minify": true,
   "compatibility_date": "2026-12-01",
   // Production is served only on its custom domain, where the Cache API works.
   "workers_dev": false,
