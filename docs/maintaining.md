@@ -50,7 +50,7 @@ The GitHub environment `cloudflare-production` allows only the `main` branch. Se
 
 After publishing, verify with `node scripts/check-worker.mjs https://pcb.gsquared.dev --weather`.
 
-The deploy job does not run schema migrations. A new migration goes first, with a temporary Account > D1 > Edit token: `npm run db:migrate:production`. Apply it to the scraper's smoke-test database, `gsquared-pcb-flags-preview`, as well.
+The deploy job does not run schema migrations. A new migration goes first, with a temporary Account > D1 > Edit token: `npm run db:migrate:production`.
 
 ### Minified builds
 
