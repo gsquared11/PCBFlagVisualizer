@@ -7,6 +7,7 @@ Notes for whoever changes or deploys the viewer. The [README](../README.md) cove
 - `src/`: the frontend, HTML, CSS and JavaScript ES modules. `src/js/dates.js` turns Panama City Beach days and months into UTC ranges.
 - `worker/`: the API, a Cloudflare Worker in TypeScript named `gsquared-pcb`. It reads the D1 database `gsquared-pcb-flags` through the `FLAGS` binding, and serves the frontend as Workers static assets.
 - `migrations/`: the database schema.
+- `openapi.json`: the API contract. Change it with the routes; see [The API](api.md).
 - A separate, private infrastructure repository provisions the database with Terraform and attaches `pcb.gsquared.dev`.
 
 ## Commands
@@ -17,7 +18,7 @@ Notes for whoever changes or deploys the viewer. The [README](../README.md) cove
 | `npm run build` | Builds the frontend into `dist-cloudflare/`, minified. `npm run dev`, `npm test` and deploys run it themselves |
 | `npm run db:migrate:local` | Applies new migrations to the local D1 database without reseeding it |
 | `npm run db:seed:local` | Applies migrations and replaces local readings with synthetic data |
-| `npm test` | Vitest inside the Workers runtime against a migrated local D1, plus Node tests for the config, the frontend's time handling, the design rules and the minified build |
+| `npm test` | Vitest inside the Workers runtime against a migrated local D1, including the `openapi.json` contract test, plus Node tests for the config, the frontend's time handling, the design rules, the minified build, and that `openapi.json` lists exactly the routes and query parameters the Worker reads and the routes in the `docs/api.md` table |
 | `npm run check` | Runs type checks, tests, a deploy dry run and a local HTTP smoke test on port 8788 |
 | `npm run check:worker -- <URL>` | The HTTP smoke test against a deployed Worker. Add `--weather` to call Open-Meteo too. |
 | `npm run types` | Regenerates `worker/worker-configuration.d.ts` after a `wrangler.jsonc` change |
@@ -42,7 +43,7 @@ The viewer shares gsquared.dev's design language, on its own dark page:
 - Corners are 8px. Buttons are at least 44px tall, with a bold 14px label, and lift 2px on hover.
 - The logo and the flag-coloured days are blocks: 20% corners on the logo, and the portfolio's block shade on both. The title ends with a full stop, and the tab reads "<page> | g²".
 
-`test/node/design.test.mjs` fails if one of these drifts. A shared value changes in both the viewer and the portfolio.
+`test/node/design.test.mjs` checks the font, the body weight, the accent, the focus ring, the corners, the block shade, the logo's corners and the tab title. A shared value changes in both the viewer and the portfolio.
 
 ## Deploying
 

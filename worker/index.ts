@@ -3,12 +3,13 @@
 // The API speaks UTC only (see time.ts): every instant in a response, and every
 // range in a request, is ISO 8601 UTC. The frontend shows US Central time.
 //
-// Every D1-backed response carries:
-//   X-Data-Latest     newest reading's UTC time, so clients can judge freshness
+// Flag and freshness responses carry:
 //   X-Data-Version    changes whenever a reading is added
-//   X-Cache           HIT or MISS in this data center's edge cache
+//   X-Data-Latest     newest reading's UTC time, absent when the table is empty
 //   X-D1-Rows-Read    rows this request read from D1, for the free-tier budget
-// Cache keys include the data version, so a new or backfilled reading is
+// Flag and weather responses carry:
+//   X-Cache           HIT or MISS in this data center's edge cache
+// Flag cache keys include the data version, so a new or backfilled reading is
 // served at once. A cache hit costs only the version check: one or two rows.
 
 import { FlagsDb, LatestReading, dataVersion, latestReading } from "./db";
