@@ -19,7 +19,7 @@ const MARINE_URL = "https://marine-api.open-meteo.com/v1/marine";
 const DAY_MS = 86_400_000;
 /** The widest range answered. The frontend asks for one day. */
 const MAX_WEATHER_SPAN_MS = 7 * DAY_MS;
-/** Ranges ending more than this long ago come from the historical archive. */
+/** Ranges that ended at least this long ago come from the historical archive. */
 const ARCHIVE_AFTER_MS = 5 * DAY_MS;
 /** Open-Meteo forecasts 16 days ahead. */
 const FORECAST_HORIZON_MS = 16 * DAY_MS;

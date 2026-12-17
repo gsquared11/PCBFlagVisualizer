@@ -12,8 +12,8 @@
 // - ids in insertion order, not time order: 2025-07-26 to 2025-08-17 was
 //   backfilled after the 2025-09-06T16:00Z reading, and some ids were never
 //   used;
-// - every flag type the scraper writes, including No Flag, which Azure never
-//   stored;
+// - every flag type the viewer accepts, including No Flag, which the scraper
+//   never stores;
 // - extra readings either side of Central midnight and inside the skipped and
 //   repeated hours of every DST change with data (2025 and 2026).
 
