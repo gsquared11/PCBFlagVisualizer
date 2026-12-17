@@ -27,8 +27,8 @@ jobs:
             console.error('Add one named agent label such as agent:Codex. See AGENTS.md.')
             process.exitCode = 1
           }
-          if (!/^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)(\([^)]+\))?!?: \S/.test(pr.title)) {
-            console.error('Start the PR title with a conventional type and summary. See AGENTS.md.')
+          if (!/^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)\([a-z0-9][a-z0-9._/-]{0,39}\)!?: \S/.test(pr.title)) {
+            console.error('Start the PR title with a lowercase type, a lowercase scope and a summary, such as fix(viewer): keep the selected day. See AGENTS.md.')
             process.exitCode = 1
           }
           JS
