@@ -16,6 +16,7 @@
     "check": "npm run typecheck && npm test && wrangler deploy --dry-run --env= && node scripts/check-worker.mjs"
   },
   "devDependencies": {
+    "@cfworker/json-schema": "4.1.8",
     "@cloudflare/vitest-plugin": "1.11.3",
     "@fontsource-variable/outfit": "5.3.1",
     "esbuild": "0.28.2",
