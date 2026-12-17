@@ -8,3 +8,7 @@ Read this before committing work or opening a pull request. These conventions ap
 - Apply exactly one `agent:Name` PR label, for example `gh pr create --label agent:Codex`. Create the matching label if authorized and missing. Otherwise request it from the maintainer. Keep the label through merge so attribution survives squashing in GitHub. Do not attribute unrelated human work to an agent.
 - Open a pull request against main and wait for required checks before merging. Keep attribution in the PR label only. Omit agent attribution lines from the PR description.
 - Check the title, label and test results before requesting review. Follow the owner's publishing and merge instructions. This file grants no permission to publish, merge or deploy.
+
+# Libraries and APIs
+
+Prefer an established, maintained library, package or platform API to in-house code whenever one fits, such as a Markdown renderer, HTML sanitizer, parser, date or URL handling, or an API client. Configure it safely instead of reimplementing it, for example with raw HTML off and URLs restricted. In the PR, note what it adds to the shipped code. Write your own code only when no maintained option fits, and say why in the PR.
