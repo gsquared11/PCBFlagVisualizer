@@ -67,4 +67,5 @@ Before opening a pull request, run `npm run check`. It runs the same type checks
 ## More detail
 
 - [The API](docs/api.md): its routes, and how it handles time.
+- [openapi.json](openapi.json): the OpenAPI 3.1 contract for every route, which `npm test` checks against the Worker.
 - [Maintaining the site](docs/maintaining.md): commands, the database, design rules, deploying and other notes.

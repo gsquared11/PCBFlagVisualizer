@@ -1,0 +1,893 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "PCB Flag Viewer",
+    "version": "2.0.0",
+    "summary": "Read-only JSON API for Panama City Beach flag readings and weather.",
+    "description": "The site's Worker serves the page and a read-only JSON API under /api/. Every route is GET. Times are ISO 8601 UTC with whole seconds and a Z. Ranges are half-open: from is included, to is excluded. Errors are JSON shaped {\"error\": message} and are never cached. test/openapi.test.ts fails when this document and the Worker disagree."
+  },
+  "servers": [
+    {
+      "url": "https://pcb.gsquared.dev",
+      "description": "Production",
+      "x-environment": "production",
+      "x-worker": "gsquared-pcb"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Flags",
+      "description": "Readings stored by the scraper in D1."
+    },
+    {
+      "name": "Weather",
+      "description": "Open-Meteo weather and marine context."
+    },
+    {
+      "name": "Page",
+      "description": "The static site."
+    }
+  ],
+  "x-entrypoints": [],
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "page",
+        "tags": [
+          "Page"
+        ],
+        "summary": "The viewer page",
+        "description": "Static assets are served without running the Worker.",
+        "x-auth": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The single-page viewer.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/table-data": {
+      "get": {
+        "operationId": "tableData",
+        "tags": [
+          "Flags"
+        ],
+        "summary": "Page through every reading, newest first",
+        "description": "Stop paging when next_offset is null. Larger limits are clamped to 1000; the effective limit is echoed in pagination.",
+        "x-auth": "public",
+        "security": [],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Rows per page. Empty means the default; values above 1000 are clamped.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 100
+            },
+            "example": 2
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to skip from the newest.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of readings.",
+            "headers": {
+              "X-Data-Latest": {
+                "$ref": "#/components/headers/X-Data-Latest"
+              },
+              "X-Data-Version": {
+                "$ref": "#/components/headers/X-Data-Version"
+              },
+              "X-Cache": {
+                "$ref": "#/components/headers/X-Cache"
+              },
+              "X-D1-Rows-Read": {
+                "$ref": "#/components/headers/X-D1-Rows-Read"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TablePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/flag-history": {
+      "get": {
+        "operationId": "flagHistory",
+        "tags": [
+          "Flags"
+        ],
+        "summary": "Every reading since consistent collection began, oldest first",
+        "description": "Readings since 2025-02-28T06:00:00Z (midnight CST). The Charts tab computes month and all-time counts from this in the browser.",
+        "x-auth": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Readings, oldest first.",
+            "headers": {
+              "X-Data-Latest": {
+                "$ref": "#/components/headers/X-Data-Latest"
+              },
+              "X-Data-Version": {
+                "$ref": "#/components/headers/X-Data-Version"
+              },
+              "X-Cache": {
+                "$ref": "#/components/headers/X-Cache"
+              },
+              "X-D1-Rows-Read": {
+                "$ref": "#/components/headers/X-D1-Rows-Read"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Reading"
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/readings": {
+      "get": {
+        "operationId": "readings",
+        "tags": [
+          "Flags"
+        ],
+        "summary": "Readings in a UTC range, oldest first",
+        "description": "from and to are required and at most 31 days apart. The frontend asks for one US Central day, which is 23, 24 or 25 hours.",
+        "x-auth": "public",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/from"
+          },
+          {
+            "$ref": "#/components/parameters/to"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Readings in [from, to), oldest first.",
+            "headers": {
+              "X-Data-Latest": {
+                "$ref": "#/components/headers/X-Data-Latest"
+              },
+              "X-Data-Version": {
+                "$ref": "#/components/headers/X-Data-Version"
+              },
+              "X-Cache": {
+                "$ref": "#/components/headers/X-Cache"
+              },
+              "X-D1-Rows-Read": {
+                "$ref": "#/components/headers/X-D1-Rows-Read"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Reading"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/weather-data": {
+      "get": {
+        "operationId": "weatherData",
+        "tags": [
+          "Weather"
+        ],
+        "summary": "Hourly weather, marine data and a summary for a UTC range",
+        "description": "from and to are required, at most 7 days apart, from 1940 to 16 days ahead. The summary is computed from exactly the hours in the range. source is historical_weather when the range ended more than five days ago, otherwise forecast. Marine data is optional context: an Open-Meteo marine failure leaves marine_data empty. Edge cache: 10 minutes for forecasts, one day for the archive.",
+        "x-auth": "public",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/from"
+          },
+          {
+            "$ref": "#/components/parameters/to"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Weather for the range.",
+            "headers": {
+              "X-Cache": {
+                "$ref": "#/components/headers/X-Cache"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Weather"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "502": {
+            "$ref": "#/components/responses/UpstreamError"
+          },
+          "504": {
+            "$ref": "#/components/responses/UpstreamTimeout"
+          }
+        }
+      }
+    },
+    "/api/freshness": {
+      "get": {
+        "operationId": "freshness",
+        "tags": [
+          "Flags"
+        ],
+        "summary": "Age of the newest reading",
+        "description": "The scraper runs every four hours. The data is stale when the newest reading is more than 300 minutes old, or when there is none. Always bypasses caches.",
+        "x-auth": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The freshness report.",
+            "headers": {
+              "X-Data-Latest": {
+                "$ref": "#/components/headers/X-Data-Latest"
+              },
+              "X-Data-Version": {
+                "$ref": "#/components/headers/X-Data-Version"
+              },
+              "X-D1-Rows-Read": {
+                "$ref": "#/components/headers/X-D1-Rows-Read"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Freshness"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "from": {
+        "name": "from",
+        "in": "query",
+        "required": true,
+        "description": "Inclusive start: ISO 8601 with whole seconds and Z or an offset. An all-zero fraction such as .000 is accepted.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "2025-11-02T05:00:00Z"
+      },
+      "to": {
+        "name": "to",
+        "in": "query",
+        "required": true,
+        "description": "Exclusive end, in the same format as from. Must be after from.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "2025-11-03T06:00:00Z"
+      }
+    },
+    "headers": {
+      "X-Data-Latest": {
+        "description": "The newest reading's UTC time. Absent when the database is empty.",
+        "schema": {
+          "$ref": "#/components/schemas/Instant"
+        }
+      },
+      "X-Data-Version": {
+        "description": "Changes whenever a reading is added, including a backfill. empty for an empty database.",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "X-Cache": {
+        "description": "HIT or MISS in this data center's edge cache.",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "HIT",
+            "MISS"
+          ]
+        }
+      },
+      "X-D1-Rows-Read": {
+        "description": "Rows this request read from D1, for the free-tier budget.",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^\\d+$"
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid parameters.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "MethodNotAllowed": {
+        "description": "Any method other than GET. Allow: GET.",
+        "headers": {
+          "Allow": {
+            "required": true,
+            "schema": {
+              "const": "GET"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "Unexpected failure, logged by the Worker.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "UpstreamError": {
+        "description": "Open-Meteo returned an error or could not be reached.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "UpstreamTimeout": {
+        "description": "Open-Meteo did not respond in time.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Instant": {
+        "type": "string",
+        "description": "ISO 8601 UTC with whole seconds and a Z, as stored.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+        "examples": [
+          "2025-03-09T08:00:00Z"
+        ]
+      },
+      "FlagType": {
+        "type": "string",
+        "description": "The scraper's label. Deliberately not an enumeration, so an unrecognised upstream flag is still recorded.",
+        "examples": [
+          "Yellow Flag",
+          "Red Flag",
+          "Double Red Flag",
+          "Yellow Over Purple Flag",
+          "Red Over Purple Flag"
+        ]
+      },
+      "Reading": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date_time",
+          "flag_type"
+        ],
+        "properties": {
+          "date_time": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "flag_type": {
+            "$ref": "#/components/schemas/FlagType"
+          }
+        }
+      },
+      "TableRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "flag_type",
+          "date_time",
+          "id"
+        ],
+        "properties": {
+          "flag_type": {
+            "$ref": "#/components/schemas/FlagType"
+          },
+          "date_time": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "id": {
+            "type": "integer",
+            "description": "Insertion order, not time order. Use only as a cursor."
+          }
+        }
+      },
+      "TablePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TableRow"
+            }
+          },
+          "pagination": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "total_rows",
+              "limit",
+              "offset",
+              "next_offset"
+            ],
+            "properties": {
+              "total_rows": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "next_offset": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "null on the last page."
+              }
+            }
+          }
+        }
+      },
+      "Freshness": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "latest_reading",
+          "checked_at",
+          "age_minutes",
+          "expected_interval_minutes",
+          "stale_after_minutes",
+          "stale",
+          "data_version"
+        ],
+        "properties": {
+          "latest_reading": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "flag_type",
+                  "date_time"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "flag_type": {
+                    "$ref": "#/components/schemas/FlagType"
+                  },
+                  "date_time": {
+                    "$ref": "#/components/schemas/Instant"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when the database is empty."
+          },
+          "checked_at": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "age_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Whole minutes; null when there is no reading."
+          },
+          "expected_interval_minutes": {
+            "const": 240
+          },
+          "stale_after_minutes": {
+            "const": 300
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "data_version": {
+            "type": "string"
+          }
+        }
+      },
+      "WeatherSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Computed from exactly the hours in the range. Each value is null when no hour has data.",
+        "required": [
+          "weather_code",
+          "temp_max",
+          "temp_min",
+          "apparent_temp_max",
+          "apparent_temp_min",
+          "precipitation_sum",
+          "wind_max",
+          "wind_gust_max",
+          "wind_direction"
+        ],
+        "properties": {
+          "weather_code": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The most severe WMO code in the range."
+          },
+          "temp_max": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "°F"
+          },
+          "temp_min": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "°F"
+          },
+          "apparent_temp_max": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "°F"
+          },
+          "apparent_temp_min": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "°F"
+          },
+          "precipitation_sum": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Inches"
+          },
+          "wind_max": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "mph"
+          },
+          "wind_gust_max": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "mph"
+          },
+          "wind_direction": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Speed-weighted mean direction in whole degrees."
+          }
+        }
+      },
+      "HourlyWeather": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "time",
+          "temperature",
+          "apparent_temperature",
+          "humidity",
+          "precipitation",
+          "pressure",
+          "wind_speed",
+          "wind_gust",
+          "wind_direction",
+          "weather_code"
+        ],
+        "properties": {
+          "time": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "temperature": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "°F"
+          },
+          "apparent_temperature": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "°F"
+          },
+          "humidity": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "%"
+          },
+          "precipitation": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Inches"
+          },
+          "pressure": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "hPa"
+          },
+          "wind_speed": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "mph"
+          },
+          "wind_gust": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "mph"
+          },
+          "wind_direction": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Degrees"
+          },
+          "weather_code": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "WMO code"
+          }
+        }
+      },
+      "HourlyMarine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "time",
+          "wave_height_ft",
+          "wave_period",
+          "wave_direction",
+          "ocean_current_mph",
+          "ocean_current_direction",
+          "sea_surface_temperature_c"
+        ],
+        "properties": {
+          "time": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "wave_height_ft": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "wave_period": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Seconds"
+          },
+          "wave_direction": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Degrees"
+          },
+          "ocean_current_mph": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "ocean_current_direction": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Degrees"
+          },
+          "sea_surface_temperature_c": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "Weather": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "source",
+          "summary",
+          "hourly_data",
+          "marine_data"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "to": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "historical_weather",
+              "forecast"
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/WeatherSummary"
+          },
+          "hourly_data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HourlyWeather"
+            }
+          },
+          "marine_data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HourlyMarine"
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

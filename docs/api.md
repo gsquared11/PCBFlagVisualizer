@@ -2,6 +2,8 @@
 
 The site's Worker serves a small read-only JSON API under `/api/`. Every route is `GET`.
 
+[openapi.json](../openapi.json) is the machine-readable contract: OpenAPI 3.1 with every route, parameter, header and response shape. `npm test` calls each documented operation and fails when the document and the Worker disagree, so change both in the same pull request.
+
 ## Time
 
 The API speaks UTC only:
