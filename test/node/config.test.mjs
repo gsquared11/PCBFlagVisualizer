@@ -7,9 +7,11 @@ const text = await readFile(new URL('../../wrangler.jsonc', import.meta.url), 'u
 const config = JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''));
 
 test('Terraform owns the domain: no routes and no workers.dev or preview URLs', () => {
-  for (const key of ['routes', 'route', 'triggers']) assert.ok(!(key in config), `${key} belong in Terraform`);
-  assert.equal(config.workers_dev, false);
-  assert.equal(config.preview_urls, false);
+  for (const target of [config, ...Object.values(config.env ?? {})]) {
+    for (const key of ['routes', 'route', 'triggers']) assert.ok(!(key in target), `${key} belong in Terraform`);
+    assert.equal(target.workers_dev, false);
+    assert.equal(target.preview_urls, false);
+  }
 });
 
 test('the Worker deploys minified, with private source maps', () => {
