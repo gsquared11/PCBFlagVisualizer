@@ -12,3 +12,7 @@ Read this before committing work or opening a pull request. These conventions ap
 # Libraries and APIs
 
 Prefer an established, maintained library, package or platform API to in-house code whenever one fits, such as a Markdown renderer, HTML sanitizer, parser, date or URL handling, or an API client. Configure it safely instead of reimplementing it, for example with raw HTML off and URLs restricted. In the PR, note what it adds to the shipped code. Write your own code only when no maintained option fits, and say why in the PR.
+
+# Public documentation
+
+Write the README for a first-time visitor. Explain what the project does, how to use it and any limits in plain language. Keep setup local. Check docs, API examples, screenshots and metadata for personal data, credentials, private links and infrastructure identifiers. Keep production procedures in private documentation.
