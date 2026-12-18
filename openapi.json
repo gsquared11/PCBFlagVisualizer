@@ -4,20 +4,18 @@
     "title": "PCB Flag Viewer",
     "version": "2.0.0",
     "summary": "Read-only JSON API for Panama City Beach flag readings and weather.",
-    "description": "The site's Worker serves the page and a read-only JSON API under /api/. Every route is GET. Times are ISO 8601 UTC with whole seconds and a Z. Ranges are half-open: from is included, to is excluded. Errors are JSON shaped {\"error\": message} and are never cached. test/openapi.test.ts fails when this document and the Worker disagree."
+    "description": "Use GET to read flag history and weather. Times are in UTC. A date range includes its start and excludes its end. Errors return JSON and are never cached."
   },
   "servers": [
     {
       "url": "https://pcb.gsquared.dev",
-      "description": "Production",
-      "x-environment": "production",
-      "x-worker": "gsquared-pcb"
+      "description": "Public viewer"
     }
   ],
   "tags": [
     {
       "name": "Flags",
-      "description": "Readings stored by the scraper in D1."
+      "description": "Recorded beach warning flags."
     },
     {
       "name": "Weather",
@@ -37,7 +35,7 @@
           "Page"
         ],
         "summary": "The viewer page",
-        "description": "Static assets are served without running the Worker.",
+        "description": "Open the calendar and charts in a browser.",
         "x-auth": "public",
         "security": [],
         "responses": {
@@ -373,7 +371,7 @@
         }
       },
       "X-D1-Rows-Read": {
-        "description": "Rows this request read from D1, for the free-tier budget.",
+        "description": "Number of database rows read for this request.",
         "required": true,
         "schema": {
           "type": "string",
@@ -411,7 +409,7 @@
         }
       },
       "InternalError": {
-        "description": "Unexpected failure, logged by the Worker.",
+        "description": "Unexpected server error.",
         "content": {
           "application/json": {
             "schema": {

@@ -1,22 +1,20 @@
-# PCB Flag Data Visualizer
+# Panama City Beach Flag Viewer
 
-[pcb.gsquared.dev](https://pcb.gsquared.dev) shows the latest recorded Panama City Beach warning flag, weather and surf. Browse the calendar by day, compare patterns in the charts or inspect individual readings.
+[Open the flag viewer](https://pcb.gsquared.dev) to see the latest recorded beach flag, wind and surf. Pick a day on the calendar to see how the flag changed, or open **Charts** to compare months.
 
-![Flag, weather and monthly calendar in the viewer](docs/screenshot.webp)
+![The viewer shows the latest flag and weather above a calendar colored by the flag recorded each day.](docs/screenshot.webp)
 
-> This independent project samples beach conditions. Follow posted flags and lifeguards at the beach.
+## How to read the calendar
 
-## Reading the charts
+Each day takes the color of the most serious flag recorded that day. If a square says **2 types**, select it to see both flags and when each was recorded. All times are local to Panama City Beach.
 
-The [scraper](https://github.com/gsquared11/PCBFlagScraper) checks the flag every four hours. Changes between checks can be missed. Charts start on February 28, 2025 and leave missing readings blank.
+The [scraper](https://github.com/gsquared11/PCBFlagScraper) checks the flag every four hours. Changes between checks can be missed. Charts start on February 28, 2025, and gaps stay blank. [Open-Meteo](https://open-meteo.com/) provides the weather and surf estimates.
 
-- Each calendar day shows its most severe recorded flag in Panama City Beach time (CST or CDT).
-- The monthly hazard index averages the severity of individual readings on a 0–7 scale.
-- [Open-Meteo](https://open-meteo.com/) supplies weather and surf estimates.
+> This is an independent project. For current conditions, follow posted flags and lifeguards at the beach.
 
 ## Run it on your computer
 
-Use [Node.js](https://nodejs.org/) 22.19 or later in the 22 line, 24, or 26 and later. Local development works without a Cloudflare account.
+Use [Node.js](https://nodejs.org/) 22.19 or later in the 22 line, 24, or 26 and later. Node 24 is a good starting point.
 
 ```sh
 npm ci
@@ -24,8 +22,8 @@ npm run db:seed:local
 npm run dev
 ```
 
-Seeding replaces local readings with sample data. To keep existing readings, use `npm run db:migrate:local` instead. Open <http://localhost:8787>. Chart.js and Luxon load from a CDN.
+Open <http://localhost:8787>. The seed command replaces local readings with sample data. To keep existing readings, use `npm run db:migrate:local` instead.
 
-## Development
+## Explore the data
 
-Run `npm run check` before opening a PR. See [maintenance](docs/maintaining.md) for deployments and migrations, [API notes](docs/api.md) for time and caching, and [openapi.json](openapi.json) for the full contract.
+[Read the API guide](docs/api.md) to get the readings as JSON. For local tests and code changes, see [contributing](docs/maintaining.md).

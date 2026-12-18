@@ -1,6 +1,8 @@
 # Viewer API
 
-All routes accept GET and return JSON. [openapi.json](../openapi.json) defines parameters, responses and headers. Update it and this table with the Worker. Run `npm test` to check both.
+[See the latest reading](https://pcb.gsquared.dev/api/freshness) or [open the last five readings](https://pcb.gsquared.dev/api/table-data?limit=5) in your browser. The API returns JSON and needs no sign-in.
+
+Use GET with the paths below at `https://pcb.gsquared.dev`. See [OpenAPI](../openapi.json) for all parameters, response fields and headers.
 
 ## Routes
 
@@ -18,7 +20,7 @@ All routes accept GET and return JSON. [openapi.json](../openapi.json) defines p
 
 ## Reading freshness and errors
 
-[Freshness](https://pcb.gsquared.dev/api/freshness) bypasses caches. An empty database or a reading older than 300 whole minutes sets `stale`. Check scraper logs for a specific run.
+[Freshness](https://pcb.gsquared.dev/api/freshness) bypasses caches. An empty database or a reading older than 300 whole minutes sets `stale`. Check the reading time before using a result.
 
 Invalid inputs return 400, unknown routes 404 and unsupported methods 405. Weather failures return 502 or 504 on timeout. Errors are never cached.
 
