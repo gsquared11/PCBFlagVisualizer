@@ -16,3 +16,12 @@ Prefer an established, maintained library, package or platform API to in-house c
 # Public documentation
 
 Write the README for a first-time visitor. Explain what the project does, how to use it and any limits in plain language. Keep setup local. Check docs, API examples, screenshots and metadata for personal data, credentials, private links and infrastructure identifiers. Keep production procedures in private documentation.
+
+## Cleanup after merging
+
+After a merge, clean up your own work on each machine you used. This applies to all agents.
+
+1. Verify that the merged files include your changes, including after a squash. Check for active users, unmerged commits, and uncommitted, untracked or ignored files before deleting anything.
+2. Stop temporary servers you started. Remove your disposable clones, build outputs, test data, logs, screenshots, task-specific caches and redundant patches. Use `git worktree remove` without force for clean temporary worktrees, then remove your merged local branches when safe.
+3. Preserve shared caches, credentials, infrastructure state, backups, requested deliverables and any unique or uncertain work. Never use blanket clean or reset commands. Delete remote branches only when authorized and unused.
+4. Verify Git status, branches and worktrees again. Report what you removed and what remains, including cleanup pending on another machine.
