@@ -24,9 +24,10 @@ These rules apply to every coding agent. Keep them identical across registered r
 - Follow the owner’s instructions for publishing, merging and deploying. These rules grant no authorization. When publishing, open or update a PR against `main`. Apply exactly one `agent:Name` label for agent work, for example `agent:Codex`. Create it only when authorized. Otherwise ask the maintainer. Retain it through merge. Exclude unrelated human work.
 - Check the title, label, diff and test results before review. Wait for required checks on the current revision before merging. Report failed or skipped checks, open decisions and remaining approvals.
 
-## Cleanup after merging
+## End-of-session cleanup
 
-1. Verify the merged files, including after a squash. Check for active users, other worktrees, unmerged commits and modified, untracked or ignored files.
-2. On every machine used, stop your temporary servers and remove your disposable clones, builds, test data, logs, screenshots, task caches and redundant patches. Use `git worktree remove` without force for clean temporary worktrees. Remove your merged local branches when safe.
-3. Preserve shared caches, credentials, infrastructure state, backups, deliverables and any unique or uncertain work. Never use blanket clean or reset commands. Delete remote branches only when authorized and unused.
-4. Recheck status, branches and worktrees. Report what you removed, what remains and any cleanup pending elsewhere.
+1. Before ending every session, check each repository you touched and any scratch locations on every machine you used. Check for active users, other worktrees, unmerged commits and modified, untracked or ignored files.
+2. Preserve user changes, other agents’ work, unmerged work, deliverables, shared caches, credentials, backups and infrastructure state. Keep anything you are unsure about. Never use blanket clean or reset commands.
+3. Stop temporary servers you started. Remove your disposable files, scratch folders, clones, builds, test data, logs, screenshots, task caches and redundant patches. Use `git worktree remove` without force for clean temporary worktrees.
+4. Verify merged files, including after a squash. Remove your temporary local branches only when unused and their work is merged or confirmed disposable. Delete remote branches only with authorization and only when no open PR or active work depends on them.
+5. Recheck Git status, branches and worktrees. Report what you removed, what remains and why, including cleanup pending elsewhere.
