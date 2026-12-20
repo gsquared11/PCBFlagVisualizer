@@ -13,6 +13,7 @@ These rules apply to every coding agent. Keep them identical across registered r
 - Prefer maintained libraries and platform APIs. Configure them safely. Explain new shipped dependencies or why custom code is needed in the PR.
 - Run the relevant checks in each affected repository. For UI changes, inspect the affected views and dialogs locally before and after the change. Use representative sample data and check the sizes, themes and accessibility requirements in the design guide.
 - Update affected docs, API contracts, examples and setup instructions with the change. Describe current behavior. Remove superseded steps and completed task logs. Keep active recovery procedures, safety limits and required credits. Use Git for change history.
+- Keep `openapi.json` (OpenAPI 3.1) at the repository root in sync with the implementation. Update it in the same PR as changes to routes, methods, access rules, request or response schemas, schedules or other entry points. Regenerate it when a generator exists and run the contract checks. In public repositories, document only public operations.
 - Write public READMEs for first-time visitors. Explain purpose, local setup, usage and limitations. Review text, examples, screenshots, assets and metadata for private data. Keep credentials, private links, internal identifiers, infrastructure details and production procedures out of public material.
 
 ## Commits and pull requests
@@ -23,9 +24,10 @@ These rules apply to every coding agent. Keep them identical across registered r
 - Follow the owner’s instructions for publishing, merging and deploying. These rules grant no authorization. When publishing, open or update a PR against `main`. Apply exactly one `agent:Name` label for agent work, for example `agent:Codex`. Create it only when authorized. Otherwise ask the maintainer. Retain it through merge. Exclude unrelated human work.
 - Check the title, label, diff and test results before review. Wait for required checks on the current revision before merging. Report failed or skipped checks, open decisions and remaining approvals.
 
-## Cleanup after merging
+## End-of-session cleanup
 
-1. Verify the merged files, including after a squash. Check for active users, other worktrees, unmerged commits and modified, untracked or ignored files.
-2. On every machine used, stop your temporary servers and remove your disposable clones, builds, test data, logs, screenshots, task caches and redundant patches. Use `git worktree remove` without force for clean temporary worktrees. Remove your merged local branches when safe.
-3. Preserve shared caches, credentials, infrastructure state, backups, deliverables and any unique or uncertain work. Never use blanket clean or reset commands. Delete remote branches only when authorized and unused.
-4. Recheck status, branches and worktrees. Report what you removed, what remains and any cleanup pending elsewhere.
+1. Before ending every session, check each repository you touched and any scratch locations on every machine you used. Check for active users, other worktrees, unmerged commits and modified, untracked or ignored files.
+2. Preserve user changes, other agents’ work, unmerged work, deliverables, shared caches, credentials, backups and infrastructure state. Keep anything you are unsure about. Never use blanket clean or reset commands.
+3. Stop temporary servers you started. Remove your disposable files, scratch folders, clones, builds, test data, logs, screenshots, task caches and redundant patches. Use `git worktree remove` without force for clean temporary worktrees.
+4. Verify merged files, including after a squash. Remove your temporary local branches only when unused and their work is merged or confirmed disposable. Delete remote branches only with authorization and only when no open PR or active work depends on them.
+5. Recheck Git status, branches and worktrees. Report what you removed, what remains and why, including cleanup pending elsewhere.
