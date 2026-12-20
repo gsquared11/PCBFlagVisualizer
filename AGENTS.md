@@ -1,27 +1,31 @@
-# Changelog and agent attribution
+# Repository instructions
 
-Read this before committing work or opening a pull request. These conventions apply to every coding agent in this repository. Keep the user's Git author and never add an agent as a co-author.
+These rules apply to every coding agent. Keep them identical across registered repositories. Put project details in `SERVICE.md` and link to the relevant setup, design and operations guides.
 
-- Start commit subjects, PR titles and the squash title with a lowercase Conventional Commit type. Agents always add a scope in parentheses: write `fix(viewer): ...`, never a bare `fix: ...`. The scope is a short lowercase name for the area changed, such as the app, page or module (`viewer`, `changelog`, `pcb`, `ci`). Add `!` after the scope for a breaking change, as in `feat(api)!: ...`. Describe the actual change, for example `fix(viewer): keep the selected day across refreshes`.
-- The dashboard adds the Gitmoji from the type. Use `feat` ✨, `fix` 🐛, `chore` 🔧, `docs` 📝, `style` 💄, `refactor` ♻️, `perf` ⚡, `test` ✅, `build` 📦, `ci` 👷 or `revert` ⏪. Leave the emoji out of the subject.
-- For agent work, use a branch such as `agent/codex/fix-refresh`. Never add an `Agent:`, `Agent-Run:` or other attribution trailer to a commit, including a squash commit. Never put private session links or secrets in commits, branch names or PRs.
-- Apply exactly one `agent:Name` PR label, for example `gh pr create --label agent:Codex`. Create the matching label if authorized and missing. Otherwise request it from the maintainer. Keep the label through merge so attribution survives squashing in GitHub. Do not attribute unrelated human work to an agent.
-- Open a pull request against main and wait for required checks before merging. Keep attribution in the PR label only. Omit agent attribution lines from the PR description.
-- Check the title, label and test results before requesting review. Follow the owner's publishing and merge instructions. This file grants no permission to publish, merge or deploy.
+## Start with the checkout
 
-# Libraries and APIs
+- Read `SERVICE.md`, the README and any relevant design or maintenance guide. For a new service, follow the infrastructure repository’s `docs/new-service.md`. Use the service catalog to check ownership and dependencies.
+- Inspect the branch, status, worktrees and upstream. Fetch before starting new work. A fetch updates remote references only. Fast-forward a clean, idle default branch when appropriate. Preserve local edits and commits. Use separate branches and worktrees for concurrent tasks.
+- Verify behavior against code, configuration and tests. Prefer measured data to estimates. Keep recurring costs low and obtain approval for new costs or broader access.
 
-Prefer an established, maintained library, package or platform API to in-house code whenever one fits, such as a Markdown renderer, HTML sanitizer, parser, date or URL handling, or an API client. Configure it safely instead of reimplementing it, for example with raw HTML off and URLs restricted. In the PR, note what it adds to the shipped code. Write your own code only when no maintained option fits, and say why in the PR.
+## Make and verify the change
 
-# Public documentation
+- Prefer maintained libraries and platform APIs. Configure them safely. Explain new shipped dependencies or why custom code is needed in the PR.
+- Run the relevant checks in each affected repository. For UI changes, inspect the affected views and dialogs locally before and after the change. Use representative sample data and check the sizes, themes and accessibility requirements in the design guide.
+- Update affected docs, API contracts, examples and setup instructions with the change. Describe current behavior. Remove superseded steps and completed task logs. Keep active recovery procedures, safety limits and required credits. Use Git for change history.
+- Write public READMEs for first-time visitors. Explain purpose, local setup, usage and limitations. Review text, examples, screenshots, assets and metadata for private data. Keep credentials, private links, internal identifiers, infrastructure details and production procedures out of public material.
 
-Write the README for a first-time visitor. Explain what the project does, how to use it and any limits in plain language. Keep setup local. Check docs, API examples, screenshots and metadata for personal data, credentials, private links and infrastructure identifiers. Keep production procedures in private documentation.
+## Commits and pull requests
+
+- Keep the user’s Git author. Never add an agent co-author, `Agent:` or `Agent-Run:` trailer, private session link or secret. Keep agent attribution in the PR label only.
+- Use a branch such as `agent/codex/fix-refresh`. Start commits, PR titles and squash titles with a lowercase type, a short lowercase scope and a summary, for example `fix(viewer): keep the selected day`. Use `feat(api)!: change the response` for a breaking change.
+- The changelog assigns icons automatically. Use `feat` ✨, `fix` 🐛, `chore` 🔧, `docs` 📝, `style` 💄, `refactor` ♻️, `perf` ⚡, `test` ✅, `build` 📦, `ci` 👷 or `revert` ⏪. Leave icons out of the subject.
+- Follow the owner’s instructions for publishing, merging and deploying. These rules grant no authorization. When publishing, open or update a PR against `main`. Apply exactly one `agent:Name` label for agent work, for example `agent:Codex`. Create it only when authorized. Otherwise ask the maintainer. Retain it through merge. Exclude unrelated human work.
+- Check the title, label, diff and test results before review. Wait for required checks on the current revision before merging. Report failed or skipped checks, open decisions and remaining approvals.
 
 ## Cleanup after merging
 
-After a merge, clean up your own work on each machine you used. This applies to all agents.
-
-1. Verify that the merged files include your changes, including after a squash. Check for active users, unmerged commits, and uncommitted, untracked or ignored files before deleting anything.
-2. Stop temporary servers you started. Remove your disposable clones, build outputs, test data, logs, screenshots, task-specific caches and redundant patches. Use `git worktree remove` without force for clean temporary worktrees, then remove your merged local branches when safe.
-3. Preserve shared caches, credentials, infrastructure state, backups, requested deliverables and any unique or uncertain work. Never use blanket clean or reset commands. Delete remote branches only when authorized and unused.
-4. Verify Git status, branches and worktrees again. Report what you removed and what remains, including cleanup pending on another machine.
+1. Verify the merged files, including after a squash. Check for active users, other worktrees, unmerged commits and modified, untracked or ignored files.
+2. On every machine used, stop your temporary servers and remove your disposable clones, builds, test data, logs, screenshots, task caches and redundant patches. Use `git worktree remove` without force for clean temporary worktrees. Remove your merged local branches when safe.
+3. Preserve shared caches, credentials, infrastructure state, backups, deliverables and any unique or uncertain work. Never use blanket clean or reset commands. Delete remote branches only when authorized and unused.
+4. Recheck status, branches and worktrees. Report what you removed, what remains and any cleanup pending elsewhere.
