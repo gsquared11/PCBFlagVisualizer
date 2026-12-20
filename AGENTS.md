@@ -13,6 +13,7 @@ These rules apply to every coding agent. Keep them identical across registered r
 - Prefer maintained libraries and platform APIs. Configure them safely. Explain new shipped dependencies or why custom code is needed in the PR.
 - Run the relevant checks in each affected repository. For UI changes, inspect the affected views and dialogs locally before and after the change. Use representative sample data and check the sizes, themes and accessibility requirements in the design guide.
 - Update affected docs, API contracts, examples and setup instructions with the change. Describe current behavior. Remove superseded steps and completed task logs. Keep active recovery procedures, safety limits and required credits. Use Git for change history.
+- Keep `openapi.json` (OpenAPI 3.1) at the repository root in sync with the implementation. Update it in the same PR as changes to routes, methods, access rules, request or response schemas, schedules or other entry points. Regenerate it when a generator exists and run the contract checks. In public repositories, document only public operations.
 - Write public READMEs for first-time visitors. Explain purpose, local setup, usage and limitations. Review text, examples, screenshots, assets and metadata for private data. Keep credentials, private links, internal identifiers, infrastructure details and production procedures out of public material.
 
 ## Commits and pull requests
