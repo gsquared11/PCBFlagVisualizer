@@ -1,12 +1,12 @@
 # Contributing to the viewer
 
-Follow the [local setup](../README.md#run-it-on-your-computer) to run the viewer with sample data. A Cloudflare account is optional for local development. Chart.js and Luxon load from a CDN, and weather requests need an internet connection.
+See [SERVICE.md](../SERVICE.md) for ownership and verification. Follow the [local setup](../README.md#run-it-on-your-computer) to run the viewer with sample data. A Cloudflare account is optional for local development. Chart.js and Luxon load from a CDN, and weather requests need an internet connection.
 
 ## Check your changes
 
 Run `npm run check` to check types, run the tests and try the built site locally. Leave port 8788 free for the smoke test.
 
-- **Calendar** — Check a day with multiple readings, a gap and a daylight-saving change. [Date helpers](../src/js/dates.js) convert local day boundaries to UTC.
-- **Interface** — Check keyboard navigation and phone layouts. The [design tests](../test/node/design.test.mjs) cover typography, colors and controls.
-- **API** — Update [the route guide](api.md) and [OpenAPI description](../openapi.json) together. Run `npm test` to check the contract. Tests read literal routes and query keys from the Worker TypeScript project. Check computed routes separately.
-- **Schema** — Add a [migration](../migrations/) and run `npm run db:migrate:local`. Keep timestamps unique. With both repositories side by side, run the scraper tests against these migrations and refresh the [standalone test schema](https://github.com/gsquared11/PCBFlagScraper/tree/main/test/schema).
+- **Calendar** Check a day with multiple readings, a gap and a daylight-saving change. [Date helpers](../src/js/dates.js) convert local day boundaries to UTC.
+- **Interface** Check keyboard navigation and phone layouts. The [design tests](../test/node/design.test.mjs) cover typography, colors and controls.
+- **API** Update [the route guide](api.md) and [OpenAPI description](../openapi.json) together. Run `npm test` to check the contract. Tests read literal routes and query keys from the Worker TypeScript project. Check computed routes separately.
+- **Schema** Add a [migration](../migrations/) and run `npm run db:migrate:local`. Keep timestamps unique. With both repositories side by side, run the scraper tests against these migrations and refresh the [standalone test schema](https://github.com/gsquared11/PCBFlagScraper/tree/main/test/schema).
