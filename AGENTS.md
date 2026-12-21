@@ -2,11 +2,17 @@
 
 These rules apply to every coding agent. Keep them identical across registered repositories. Put project details in `SERVICE.md` and link to the relevant setup, design and operations guides.
 
-## Start with the checkout
+## Before editing each checkout
 
-- Read `SERVICE.md`, the README and any relevant design or maintenance guide. For a new service, follow the infrastructure repository’s `docs/new-service.md`. Use the service catalog to check ownership and dependencies.
-- Inspect the branch, status, worktrees and upstream. Fetch before starting new work. A fetch updates remote references only. Fast-forward a clean, idle default branch when appropriate. Preserve local edits and commits. Use separate branches and worktrees for concurrent tasks.
-- Verify behavior against code, configuration and tests. Prefer measured data to estimates. Keep recurring costs low and obtain approval for new costs or broader access.
+1. Read `SERVICE.md`, the full README and the relevant design or maintenance guide. Check ownership and dependencies in the Infra service catalog (`services/catalog.json`). For a new service, follow Infra’s `docs/new-service.md`.
+2. Run `git fetch origin` before starting new work. This updates remote references only. Check for active users of the checkout.
+3. Record a brief baseline in the session. Run all four checks, even in a new worktree.
+   - `git status --short --branch --ignored=matching` for modified, untracked and ignored files.
+   - `git branch -vv` for the current branch, its upstream or lack of one, and any divergence from that upstream.
+   - `git worktree list` for other checkouts and their branches.
+   - `git rev-list --left-right --count HEAD...origin/main` for local-only and main-only commits, including when the branch has no upstream.
+4. Report any unavailable checks and avoid changes that depend on them. Fast-forward a clean, idle default branch when appropriate. Preserve existing work and use separate branches and worktrees for concurrent tasks.
+5. Verify behavior against code, configuration and tests. Prefer measured data to estimates. Keep recurring costs low and obtain approval for new costs or broader access.
 
 ## Make and verify the change
 
@@ -19,9 +25,9 @@ These rules apply to every coding agent. Keep them identical across registered r
 ## Commits and pull requests
 
 - Keep the user’s Git author. Never add an agent co-author, `Agent:` or `Agent-Run:` trailer, private session link or secret. Keep agent attribution in the PR label only.
-- Use a branch such as `agent/codex/fix-refresh`. Start commits, PR titles and squash titles with a lowercase type, a short lowercase scope and a summary, for example `fix(viewer): keep the selected day`. Use `feat(api)!: change the response` for a breaking change.
+- Use `agent/<name>/<task>` with a lowercase agent name, for example `agent/codex/fix-refresh`. Start commits, PR titles and squash titles with a lowercase type, a short lowercase scope and a summary, for example `fix(viewer): keep the selected day`. Use `feat(api)!: change the response` for a breaking change.
 - The changelog assigns icons automatically. Use `feat` ✨, `fix` 🐛, `chore` 🔧, `docs` 📝, `style` 💄, `refactor` ♻️, `perf` ⚡, `test` ✅, `build` 📦, `ci` 👷 or `revert` ⏪. Leave icons out of the subject.
-- Follow the owner’s instructions for publishing, merging and deploying. These rules grant no authorization. When publishing, open or update a PR against `main`. Apply exactly one `agent:Name` label for agent work, for example `agent:Codex`. Create it only when authorized. Otherwise ask the maintainer. Retain it through merge. Exclude unrelated human work.
+- Follow the owner’s instructions for publishing, merging and deploying. These rules grant no authorization. When publishing, open or update a PR against `main`. Apply exactly one `agent:Name` label for agent work. The name must match the branch and any recognized agent bot, ignoring case. For example, `agent/codex/fix-refresh` takes `agent:Codex`. Create a missing label only when authorized. Otherwise ask the maintainer. Retain it through merge. Exclude unrelated human work.
 - Check the title, label, diff and test results before review. Wait for required checks on the current revision before merging. Report failed or skipped checks, open decisions and remaining approvals.
 
 ## End-of-session cleanup
@@ -30,4 +36,4 @@ These rules apply to every coding agent. Keep them identical across registered r
 2. Preserve user changes, other agents’ work, unmerged work, deliverables, shared caches, credentials, backups and infrastructure state. Keep anything you are unsure about. Never use blanket clean or reset commands.
 3. Stop temporary servers you started. Remove your disposable files, scratch folders, clones, builds, test data, logs, screenshots, task caches and redundant patches. Use `git worktree remove` without force for clean temporary worktrees.
 4. Verify merged files, including after a squash. Remove your temporary local branches only when unused and their work is merged or confirmed disposable. Delete remote branches only with authorization and only when no open PR or active work depends on them.
-5. Recheck Git status, branches and worktrees. Report what you removed, what remains and why, including cleanup pending elsewhere.
+5. Repeat all four startup checks for each remaining checkout. Compare with the baseline, including ignored files and upstream divergence. Report checks run, any failures or skips, what you removed, what remains and why, including cleanup pending elsewhere. Do not print secrets.
