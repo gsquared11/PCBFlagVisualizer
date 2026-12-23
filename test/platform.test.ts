@@ -161,7 +161,7 @@ describe("schema", () => {
     env.FLAGS.prepare("INSERT INTO flag_data (flag_type, date_time) VALUES (?1, ?2)").bind(flagType, dateTime).run();
 
   it.each([
-    "2025-03-09 08:00:00", // the scraper's naive layout must be converted first
+    "2025-03-09 08:00:00", // a space instead of T, and no zone
     "2025-03-09T08:00:00",
     "2025-03-09T08:00:00+00:00",
     "2025-03-09T08:00:00.000Z",
@@ -185,7 +185,7 @@ describe("schema", () => {
     await expect(insert("Yellow Flag", "2025-03-09T10:00:00Z")).rejects.toThrow(/UNIQUE constraint failed/);
   });
 
-  it("accepts an unrecognised flag so a new upstream flag is still recorded", async () => {
+  it("accepts a new label without a schema change", async () => {
     await expect(insert("Purple Flag", "2025-03-09T08:00:00Z")).resolves.toBeTruthy();
   });
 

@@ -86,7 +86,7 @@ export function removeFlagClasses(node) {
 export function severityLabel(severity) {
   if (severity >= 7) return "Extreme";
   if (severity >= 5) return "High";
-  if (severity >= 3) return "Moderate";
+  if (severity >= 2) return "Medium";
   if (severity >= 1) return "Low";
   return "Unknown";
 }

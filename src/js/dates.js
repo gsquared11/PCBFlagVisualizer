@@ -55,7 +55,7 @@ export function formatTime(value) {
 
 /**
  * Chart labels for hourly UTC instants in beach time. On a fall-back day the
- * repeated hour is labelled with its zone (1AM CDT, 1AM CST) so the two differ.
+ * repeated hour is labeled with its zone (1AM CDT, 1AM CST) so the two differ.
  */
 export function hourLabels(values = []) {
   const dates = values.map(parseInstant);
