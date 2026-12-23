@@ -91,6 +91,14 @@ export function severityLabel(severity) {
   return "Unknown";
 }
 
+/** The warning for a reading too old to call current, or null while it still counts. */
+export function outdatedNote(ageMinutes, limitMinutes) {
+  if (ageMinutes <= limitMinutes) return null;
+  const hours = Math.floor(ageMinutes / 60);
+  const age = hours < 48 ? `${hours} hours` : `${Math.floor(hours / 24)} days`;
+  return `This reading is over ${age} old, so the flag may have changed. Follow the flags posted at the beach.`;
+}
+
 export function mostSevereFlag(flags) {
   return flags
     .map((flag) => getFlagMeta(flag.flag_type))

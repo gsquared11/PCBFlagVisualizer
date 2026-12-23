@@ -38,7 +38,7 @@ describe("/api/table-data", () => {
     expect(last.body.pagination.next_offset).toBeNull();
   });
 
-  it("serves the current flag request the frontend makes on every page view", async () => {
+  it("returns one row and the next offset for limit=1", async () => {
     const { body } = await apiJson("/api/table-data?limit=1&offset=0");
     expect(body.data).toHaveLength(1);
     expect(body.pagination).toEqual({ total_rows: 5, limit: 1, offset: 0, next_offset: 1 });

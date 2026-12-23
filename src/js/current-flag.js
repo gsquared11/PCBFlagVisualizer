@@ -2,11 +2,12 @@ import { API, BEACH_TIME_ZONE } from "./config.js";
 import { apiGet } from "./api.js";
 import { DateTime, beachDayRange, formatDate, formatDateTime, formatTime } from "./dates.js";
 import { h, statNode } from "./dom.js";
-import { getFlagMeta, removeFlagClasses, severityLabel } from "./flags.js";
+import { getFlagMeta, outdatedNote, removeFlagClasses, severityLabel } from "./flags.js";
 import { formatNumber, isNumber } from "./format.js";
 
 const card = document.getElementById("currentFlagCondition");
 const flagpole = document.getElementById("flagpole");
+const flagLabel = card.querySelector(".flag-label");
 const flagValue = card.querySelector(".flag-value");
 const flagDesc = card.querySelector(".flag-desc");
 const flagStats = card.querySelector(".flag-stats");
@@ -19,34 +20,77 @@ flagpole.querySelectorAll(".flagpole-flag").forEach((flag) => {
   flag.append(...Array.from({ length: 30 }, (_, index) => h("span", { style: { "--i": index } })));
 });
 
-export async function refreshCurrentFlag() {
-  try {
-    const payload = await apiGet(API.tableData, { limit: 1, offset: 0 });
-    const latest = payload.data?.[0];
-    if (!latest) {
-      showConditionsUnavailable();
-      return;
-    }
+const CHECK_EVERY = 15 * 60 * 1000;
 
-    const flag = getFlagMeta(latest.flag_type);
-    removeFlagClasses(card);
-    card.classList.add(flag.className);
-    flagValue.textContent = flag.label;
-    flagDesc.textContent = flag.description;
-    flagStats.replaceChildren(
-      statNode("Updated", formatDateTime(latest.date_time) || "Unknown"),
-      statNode("Hazard", severityLabel(flag.severity))
-    );
-    flagpole.classList.add("is-raised");
-    await refreshCurrentConditions();
+// The API's last answer and when it was asked for. A failed check keeps both, so the
+// reading on screen still grows old instead of passing for the flag flying now.
+let freshness = null;
+let askedAt = 0;
+
+// Checks are numbered, so one that is answered late can't replace a later one.
+let asked = 0;
+let answered = 0;
+let nextCheck = 0;
+let shown = "";
+
+/**
+ * Marks the reading on screen once it is outdated, then asks for a newer one if a
+ * check is due. Returns the newest reading after a check that worked.
+ */
+export async function refreshCurrentFlag(checkNow = false) {
+  if (freshness) showFlag();
+
+  const now = Date.now();
+  if (now < nextCheck && !checkNow) return null;
+  nextCheck = now + CHECK_EVERY;
+  refreshCurrentConditions();
+
+  const check = ++asked;
+  try {
+    const answer = await apiGet(API.freshness);
+    if (check < answered) return null;
+    answered = check;
+    freshness = answer;
+    askedAt = now;
   } catch (error) {
+    nextCheck = 0; // Try again in a minute.
+    if (freshness) return null;
+  }
+
+  showFlag();
+  return freshness?.latest_reading;
+}
+
+const minutesOld = () => Math.floor(freshness.age_minutes + (Date.now() - askedAt) / 60_000);
+
+function showFlag() {
+  const reading = freshness?.latest_reading;
+  const warning = reading && outdatedNote(minutesOld(), freshness.stale_after_minutes);
+
+  // Writing the same words again would make screen readers repeat the card.
+  const next = [reading?.date_time, reading?.flag_type, warning].join();
+  if (next === shown) return;
+  shown = next;
+
+  if (!reading) {
     flagValue.textContent = "Unavailable";
     flagDesc.textContent = "Flag data could not be loaded.";
-    flagStats.replaceChildren();
-    flagpole.classList.remove("is-raised");
-    showConditionsUnavailable();
+    return;
   }
+
+  const flag = getFlagMeta(reading.flag_type);
+  removeFlagClasses(card);
+  card.classList.add(flag.className);
+  card.classList.toggle("is-outdated", Boolean(warning));
+  flagLabel.textContent = warning ? "Last recorded flag" : "Current flag";
+  flagValue.textContent = flag.label;
+  flagDesc.textContent = warning || flag.description;
+  flagStats.replaceChildren(statNode("Updated", formatDateTime(reading.date_time) || "Unknown"));
+  if (!warning) flagStats.append(statNode("Hazard", severityLabel(flag.severity)));
+  flagpole.classList.add("is-raised");
 }
+
+let conditionsAt = 0;
 
 async function refreshCurrentConditions() {
   const now = DateTime.now().setZone(BEACH_TIME_ZONE);
@@ -62,8 +106,10 @@ async function refreshCurrentConditions() {
     showConditions(current?.wind_speed, current?.wind_gust, marine?.wave_height_ft, rain);
     conditionsNote.replaceChildren();
     setFlagWind(current?.wind_speed);
+    conditionsAt = Date.now();
   } catch (error) {
-    showConditionsUnavailable();
+    // One failed request doesn't blank figures from the last hour.
+    if (Date.now() - conditionsAt > 60 * 60 * 1000) showConditionsUnavailable();
   }
 }
 

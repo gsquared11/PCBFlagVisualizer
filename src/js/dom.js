@@ -53,7 +53,9 @@ export function showError(message) {
   errorContainer.classList.remove("hidden");
 }
 
-export function hideError() {
+/** Hides the error, or with `start` only an error that begins with it. */
+export function hideError(start = "") {
+  if (!errorContainer.textContent.startsWith(start)) return;
   errorContainer.classList.add("hidden");
   errorContainer.textContent = "";
 }

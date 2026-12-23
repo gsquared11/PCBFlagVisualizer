@@ -1,3 +1,4 @@
+import { getHistory } from "./js/api.js";
 import { initCalendar, refreshCalendar, renderCalendar, selectDate, showMonthOf } from "./js/calendar.js";
 import { applyChartDefaults } from "./js/charts.js";
 import { refreshCharts } from "./js/charts-tab.js";
@@ -28,13 +29,28 @@ async function init() {
   tabs.forEach((tab) => tab.addEventListener("click", () => switchTab(tab.dataset.tab)));
   watchStickyMenu();
 
+  // The reading on screen ages every minute. Phones pause timers in the background, so
+  // also check when the page comes back.
+  window.setInterval(() => updateFlag(), 60 * 1000);
+  document.addEventListener("visibilitychange", () => updateFlag(true));
+
   try {
-    await Promise.allSettled([refreshCurrentFlag(), refreshCalendar()]);
+    const [flag] = await Promise.allSettled([refreshCurrentFlag(), refreshCalendar()]);
+    updateCalendar(flag.value);
     switchTab("calendar");
-    window.setInterval(refreshCalendar, 60 * 60 * 1000);
   } catch (error) {
     showError(`Failed to initialize app: ${error.message}`);
   }
+}
+
+async function updateFlag(checkNow) {
+  if (!document.hidden) updateCalendar(await refreshCurrentFlag(checkNow));
+}
+
+// Redrawing the calendar drops keyboard focus, so it waits for a reading it doesn't have.
+// The browser's copy may be too old to have it either.
+function updateCalendar(latest) {
+  if (latest && latest.date_time !== getHistory().at(-1)?.date_time) refreshCalendar({ cache: "no-cache" });
 }
 
 function switchTab(name) {

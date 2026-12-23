@@ -1,6 +1,6 @@
 import { yearRibbons } from "./analytics.js";
 import { BEACH_TIME_ZONE } from "./config.js";
-import { DateTime, formatDate } from "./dates.js";
+import { DateTime, formatDate, todayAtBeach } from "./dates.js";
 import { emptyNode, flagKeyNode, h } from "./dom.js";
 import { getFlagMeta, orderedFlagsFrom } from "./flags.js";
 import { formatInteger, sum } from "./format.js";
@@ -111,7 +111,8 @@ function dayText(day) {
   });
 
   const readings = `${day.flags.length} ${day.flags.length === 1 ? "reading" : "readings"}`;
-  if (counts.size === 1) return `${day.dominant.label} all day (${readings}).`;
+  const allDay = day.date === todayAtBeach() ? "" : " all day";
+  if (counts.size === 1) return `${day.dominant.label}${allDay} (${readings}).`;
   return `${readings}: ${[...counts].sort((a, b) => b[1] - a[1]).map(([label, count]) => `${count} ${label}`).join(", ")}.`;
 }
 
