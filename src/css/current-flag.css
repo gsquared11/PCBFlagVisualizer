@@ -150,6 +150,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* An outdated reading hangs still and faded behind its warning, so it can't pass
+   for the flag flying now */
+.is-outdated .flagpole-flag { opacity: 0.4; }
+.is-outdated .flagpole-flag span { animation: none; }
+.is-outdated .flag-value { color: var(--ink-2); }
+.is-outdated .flag-desc {
+  font-weight: 700;
+  color: var(--ink);
+}
+
 /* Conditions sit beside the flag as plain figures, not boxes */
 .current-conditions-panel {
   display: flex;

@@ -7,6 +7,7 @@ export const API = {
   flagHistory: "/api/flag-history",
   readings: "/api/readings",
   weatherData: "/api/weather-data",
+  freshness: "/api/freshness",
 };
 
 export const WEEKDAYS = [

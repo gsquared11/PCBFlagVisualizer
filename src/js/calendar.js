@@ -2,7 +2,7 @@ import { BEACH_TIME_ZONE } from "./config.js";
 import { getHistory, loadHistory } from "./api.js";
 import { groupFlagsByDate } from "./analytics.js";
 import { DateTime, formatDate } from "./dates.js";
-import { h, showError } from "./dom.js";
+import { h, hideError, showError } from "./dom.js";
 import { getFlagMeta, mostSevereFlag, summarizeFlags } from "./flags.js";
 
 const grid = document.getElementById("calendar-grid");
@@ -23,12 +23,14 @@ export function initCalendar({ onSelect }) {
   document.getElementById("nextMonthBtn").addEventListener("click", () => moveMonth(1));
 }
 
-export async function refreshCalendar() {
+export async function refreshCalendar(options) {
+  const failed = "Failed to load calendar flags";
   try {
-    await loadHistory();
+    await loadHistory(options);
     renderCalendar();
+    hideError(failed);
   } catch (error) {
-    showError(`Failed to load calendar flags: ${error.message}`);
+    showError(`${failed}: ${error.message}`);
   }
 }
 

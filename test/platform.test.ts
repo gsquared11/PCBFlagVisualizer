@@ -89,7 +89,7 @@ describe("caching", () => {
   it("reads the table once for concurrent first requests, as the browser sends them", async () => {
     await resetReadings(Array.from({ length: 40 }, (_, index) => reading(`2025-12-0${1 + (index % 9)}T${String(index % 24).padStart(2, "0")}:00:00Z`)));
     const responses = await Promise.all(
-      ["/api/table-data?limit=1&offset=0", "/api/flag-history", "/api/table-data?limit=25&offset=0"].map((path) => api(path)),
+      ["/api/freshness", "/api/flag-history", "/api/table-data?limit=25&offset=0"].map((path) => api(path)),
     );
     const rows = responses.map((response) => Number(response.headers.get("X-D1-Rows-Read")));
     // Three version checks of up to two rows each, plus one 40-row read.

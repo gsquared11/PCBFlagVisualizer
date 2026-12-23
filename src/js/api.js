@@ -1,7 +1,7 @@
 import { API } from "./config.js";
 import { withBeachTime } from "./dates.js";
 
-export async function apiGet(url, params = {}) {
+export async function apiGet(url, params = {}, options = {}) {
   const endpoint = new URL(url, window.location.origin);
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") {
@@ -9,14 +9,13 @@ export async function apiGet(url, params = {}) {
     }
   });
 
-  const response = await fetch(endpoint.pathname + endpoint.search);
-  const payload = await response.json().catch(() => ({}));
-
+  const response = await fetch(endpoint.pathname + endpoint.search, options);
   if (!response.ok) {
-    throw new Error(payload.error || `HTTP ${response.status}`);
+    const { error } = await response.json().catch(() => ({}));
+    throw new Error(error || `HTTP ${response.status}`);
   }
 
-  return payload;
+  return response.json();
 }
 
 // Every flag reading since the data start, with its beach time worked out
@@ -25,7 +24,7 @@ let history = [];
 
 export const getHistory = () => history;
 
-export async function loadHistory() {
-  history = withBeachTime(await apiGet(API.flagHistory));
+export async function loadHistory(options) {
+  history = withBeachTime(await apiGet(API.flagHistory, {}, options));
   return history;
 }

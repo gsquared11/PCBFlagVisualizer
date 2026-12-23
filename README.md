@@ -8,7 +8,7 @@ Panama City Beach, Florida, flies colored flags to warn swimmers about surf, cur
 
 Each day takes the color of the most serious flag recorded that day. If a square says **2 types**, select it to see both flags and when each was recorded. All times are local to Panama City Beach.
 
-The [scraper](https://github.com/gsquared11/PCBFlagScraper) checks the flag every four hours. Changes between checks can be missed. The calendar and charts start on February 28, 2025, and gaps stay blank. [Open-Meteo](https://open-meteo.com/) provides the weather and surf estimates.
+The [scraper](https://github.com/gsquared11/PCBFlagScraper) checks the flag every four hours. Changes between checks can be missed. If the latest reading is more than five hours old, the page says so. The calendar and charts start on February 28, 2025, and gaps stay blank. [Open-Meteo](https://open-meteo.com/) provides the weather and surf estimates.
 
 > This is an independent project. For current conditions, follow posted flags and lifeguards at the beach.
 
