@@ -1,5 +1,5 @@
-// Everything deployed is minified, at the owner's request. npm test builds
-// dist-cloudflare first, so this fails if the build stops minifying.
+// Everything deployed is minified. npm test builds dist-cloudflare first, so
+// this fails if the build stops minifying.
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';

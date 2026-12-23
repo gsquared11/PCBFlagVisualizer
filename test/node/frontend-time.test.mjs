@@ -82,7 +82,7 @@ test('the flag series is plain numbers or null, whatever the first hour holds', 
   assert.equal(series[3], 2);
   assert.equal(series.filter((value) => value !== null).length, 2);
 
-  // An empty first hour: the earlier code dropped every marker in this case.
+  // An empty first hour must not drop the later markers.
   const later = analytics.flagSeverityByHour(rows, readings.slice(1));
   assert.equal(later[0], null);
   assert.equal(later[3], 2);

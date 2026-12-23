@@ -1,29 +1,29 @@
-// Converts an Azure SQL export of dbo.flag_data into D1 SQL, after checking it
-// against the D1 schema, and prints totals to reconcile with the source.
+// Turns exported readings into D1 SQL, after checking them against the schema,
+// and prints totals to compare with the source. Use it to restore readings the
+// database is missing.
 //
-// The export is a JSON array of { id, flag_type, date_time }, with date_time as
-// Azure's naive UTC 'YYYY-MM-DD HH:MM:SS.000'. It is real data: keep it out of
-// the repository. The SQL goes to seed/import.sql, which git ignores.
+// The export is a JSON array of { id, flag_type, date_time }, with date_time in
+// UTC as 'YYYY-MM-DD HH:MM:SS'. It is real data: keep it out of the repository.
+// The SQL goes to seed/import.sql, which git ignores.
 //
 //   node scripts/import-export.mjs <export.json>
 //       check the export and write seed/import.sql
 //   node scripts/import-export.mjs <export.json> --after-id <n>
-//       only rows with id above n, for the final sync before cutover (ids
-//       record insertion order, so this also picks up late backfills)
+//       only rows with id above n (ids record insertion order, so this also
+//       picks up older readings that were added late)
 //   node scripts/import-export.mjs <export.json> --local [--persist-to <dir>]
 //       also load a local database: its rows are replaced, or with --after-id
 //       the newer rows are added
 //
 // The SQL holds plain INSERTs and no DELETE: applied to a database that already
 // has any of the rows, it fails rather than overwriting them. Apply it to a
-// remote database only as an owner-approved step, for example
-//   npx wrangler d1 execute FLAGS --env= --remote --file seed/import.sql
+// remote database only with the owner's approval.
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { toSql } from '../seed/generate.mjs';
 
 const DATA_START_UTC = '2025-02-28T06:00:00Z';
-const AZURE_DATETIME = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})(?:\.0{1,7})?$/;
+const EXPORT_DATETIME = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/;
 
 const args = process.argv.slice(2);
 const option = (name) => {
@@ -59,7 +59,7 @@ for (const [index, row] of exported.entries()) {
   if (!flagType || flagType.length > 255) problems.push(`${where}: flag_type ${JSON.stringify(row?.flag_type)} is empty or too long`);
   else if (flagType !== row.flag_type) problems.push(`${where}: flag_type ${JSON.stringify(row.flag_type)} has surrounding spaces`);
 
-  const match = AZURE_DATETIME.exec(String(row?.date_time));
+  const match = EXPORT_DATETIME.exec(String(row?.date_time));
   const dateTime = match ? `${match[1]}T${match[2]}Z` : null;
   if (!dateTime || new Date(dateTime).toISOString().slice(0, 19) !== dateTime.slice(0, 19)) {
     problems.push(`${where}: date_time ${JSON.stringify(row?.date_time)} is not a whole-second 'YYYY-MM-DD HH:MM:SS'`);

@@ -2,8 +2,8 @@
 // Never production data. Deterministic for a given end time, so tests and
 // local databases agree.
 //
-// The shape follows the real dbo.flag_data (owner's inventory, 2026-12-15) so
-// the viewer meets the same quirks locally:
+// The shape follows the real readings, so the viewer meets the same quirks
+// locally:
 // - manual and test runs at arbitrary minutes and seconds from the first
 //   reading on 2024-09-15 until 2024-10-06;
 // - the scraper's UTC schedule: every two hours from 2024-09-22, every four
@@ -12,10 +12,11 @@
 // - ids in insertion order, not time order: 2025-07-26 to 2025-08-17 was
 //   backfilled after the 2025-09-06T16:00Z reading, and some ids were never
 //   used;
-// - every flag type the viewer accepts, including No Flag, which the scraper
-//   never stores;
-// - extra readings either side of Central midnight and inside the skipped and
-//   repeated hours of every DST change with data (2025 and 2026).
+// - every label the scraper stores, plus No Flag, which the viewer accepts but
+//   the scraper never stores;
+// - extra readings either side of Central midnight, just before the skipped
+//   hour and in both passes of the repeated hour, for every DST change with
+//   data (2025 and 2026).
 
 export const FLAG_TYPES = [
   "No Flag",
@@ -112,7 +113,7 @@ const inGap = (ms) => GAPS.some(([first, after]) => ms >= dayStart(first) && ms 
 
 /**
  * Returns readings from the first reading up to `end`, ordered by time, with
- * ids in insertion order, as Azure assigned them.
+ * ids in insertion order, as the database assigns them.
  * @returns {Row[]}
  */
 export function generateReadings({ end = new Date().toISOString(), seed = 20240915 } = {}) {

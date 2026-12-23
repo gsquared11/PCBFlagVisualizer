@@ -14,7 +14,7 @@ const prevButton = document.getElementById("prevPageBtn");
 const nextButton = document.getElementById("nextPageBtn");
 const currentPage = document.getElementById("currentPage");
 
-const COLUMN_LABELS = { date_time: "Recorded Time", flag_type: "Flag" };
+const COLUMN_LABELS = { date_time: "Recorded time", flag_type: "Flag" };
 const state = { limit: 25, offset: 0, page: 1, hasLoaded: false };
 
 prevButton.addEventListener("click", () => changePage(-1));

@@ -228,7 +228,7 @@ export function recentMonthCounts(history = [], now = DateTime.now()) {
 
 // Flag severity for each hourly weather row, or null when no reading falls in
 // that hour. Plain numbers rather than {x, y} points: Chart.js picks its parser
-// from the first entry, so points mixed with nulls were either dropped or threw.
+// from the first entry, so points mixed with nulls are either dropped or throw.
 export function flagSeverityByHour(hourly = [], readings = []) {
   const severity = new Map(readings.map((reading) => [hourKey(reading.date_time), getFlagMeta(reading.flag_type).severity]));
   return hourly.map((row) => severity.get(hourKey(row.time)) ?? null);

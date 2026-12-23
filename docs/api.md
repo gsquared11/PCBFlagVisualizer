@@ -22,8 +22,8 @@ Use GET with the paths below at `https://pcb.gsquared.dev`. See [OpenAPI](../ope
 
 [Freshness](https://pcb.gsquared.dev/api/freshness) bypasses caches. An empty database or a reading older than 300 whole minutes sets `stale`. Check the reading time before using a result.
 
-Invalid inputs return 400, unknown routes 404 and unsupported methods 405. Weather failures return 502 or 504 on timeout. Errors are never cached.
+Invalid inputs return 400, unknown routes 404 and unsupported methods 405. Weather failures return 502, or 504 after a timeout. Unexpected errors return 500. Errors are never cached.
 
 ## Caching
 
-Flag snapshots use a data version and last up to an hour at the edge and one minute in browsers. Corrections that keep the same version may take time to appear. Weather caches last 10 minutes for forecasts or one day for archives at the edge and five minutes in browsers. Inspect `X-Cache` and `X-Data-Version` when troubleshooting.
+Flag snapshots use a data version and last up to an hour at the edge and one minute in browsers. Corrections that keep the same version may take time to appear. Weather is cached at the edge for 10 minutes (forecasts) or one day (archives), and in browsers for five minutes. Inspect `X-Cache` and `X-Data-Version` when troubleshooting.

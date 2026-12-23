@@ -75,7 +75,7 @@ describe("/api/table-data", () => {
   );
 
   it("orders by time, not id, when an older reading is inserted later", async () => {
-    // Azure's ids record insertion order: 2025-07-26 to 2025-08-17 was backfilled.
+    // Ids record insertion order: 2025-07-26 to 2025-08-17 was backfilled later.
     await resetReadings([reading("2025-03-02T00:00:00Z", "Yellow Flag"), reading("2025-03-02T08:00:00Z", "Red Flag")]);
     const [backfilled] = await insertReadings([reading("2025-03-02T04:00:00Z", "Double Red Flag")]);
     const { body } = await apiJson("/api/table-data");

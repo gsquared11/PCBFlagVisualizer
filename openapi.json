@@ -235,7 +235,7 @@
           "Weather"
         ],
         "summary": "Hourly weather, marine data and a summary for a UTC range",
-        "description": "from and to are required, at most 7 days apart, from 1940 to 16 days ahead. The summary is computed from exactly the hours in the range. source is historical_weather when the range ended at least five days ago, otherwise forecast. Marine data is optional context: an Open-Meteo marine failure leaves marine_data empty. Edge cache: 10 minutes for forecasts, one day for the archive.",
+        "description": "from and to are required and at most 7 days apart. Weather runs from 1940 through 15 days after today in UTC. The summary is computed from exactly the hours in the range. source is historical_weather when the range ended at least five days ago, otherwise forecast. Marine data is optional context: an Open-Meteo marine failure leaves marine_data empty. Edge cache: 10 minutes for forecasts, one day for the archive.",
         "x-auth": "public",
         "security": [],
         "parameters": [
@@ -353,7 +353,7 @@
         }
       },
       "X-Data-Version": {
-        "description": "Changes whenever a reading is added, including a backfill. empty for an empty database.",
+        "description": "Changes whenever a reading is added, including a backfill. Reads \"empty\" when there are no readings.",
         "required": true,
         "schema": {
           "type": "string"
@@ -450,7 +450,7 @@
       },
       "FlagType": {
         "type": "string",
-        "description": "The scraper's label. Deliberately not an enumeration, so an unrecognised upstream flag is still recorded.",
+        "description": "The recorded flag. The examples are every label the scraper stores. New labels can be added, so do not treat the list as complete.",
         "examples": [
           "Yellow Flag",
           "Red Flag",
@@ -492,7 +492,7 @@
           },
           "id": {
             "type": "integer",
-            "description": "Insertion order, not time order. Use only as a cursor."
+            "description": "Insertion order, not time order. Sort by date_time."
           }
         }
       },

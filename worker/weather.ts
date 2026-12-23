@@ -21,7 +21,7 @@ const DAY_MS = 86_400_000;
 const MAX_WEATHER_SPAN_MS = 7 * DAY_MS;
 /** Ranges that ended at least this long ago come from the historical archive. */
 const ARCHIVE_AFTER_MS = 5 * DAY_MS;
-/** Open-Meteo forecasts 16 days ahead. */
+/** Open-Meteo forecasts 16 days, counting today. */
 const FORECAST_HORIZON_MS = 16 * DAY_MS;
 /** The archive starts in 1940. */
 const EARLIEST_MS = Date.UTC(1940, 0, 1);
