@@ -49,6 +49,7 @@ async function verify() {
   for (const path of ['/js/api.js', '/css/base.css']) {
     assert.ok(isMinified(path, await (await get(path)).text()), `${path} is not minified`);
   }
+  for (const path of ['/lib/luxon.min.js', '/lib/chart.min.js']) await get(path);
   await get('/no-such-page', 404);
 
   const freshness = await getJson('/api/freshness');

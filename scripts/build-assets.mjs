@@ -1,7 +1,8 @@
 // Copies the frontend into the Workers assets directory, minified: every
 // JavaScript module and stylesheet with esbuild, the page with
 // html-minifier-terser. Paths and imports stay the same. Outfit's font files
-// come from @fontsource-variable/outfit, as on gsquared.dev.
+// come from @fontsource-variable/outfit, as on gsquared.dev. Chart.js and Luxon
+// come from their packages as they are, with their licenses.
 import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { transform } from 'esbuild';
@@ -37,4 +38,10 @@ for (const name of await readdir(output, { recursive: true })) {
         })
       : (await transform(source, { loader: type.slice(1), format: type === '.js' ? 'esm' : undefined, minify: true, legalComments: 'none' })).code;
   await writeFile(path, minified);
+}
+
+await mkdir(join(output, 'lib'));
+for (const [name, from] of [['chart', 'chart.js/dist'], ['luxon', 'luxon/build/global']]) {
+  await copyFile(join('node_modules', from, `${name}.min.js`), join(output, 'lib', `${name}.min.js`));
+  await copyFile(join('node_modules', from.split('/')[0], 'LICENSE.md'), join(output, 'lib', `${name}-license.txt`));
 }

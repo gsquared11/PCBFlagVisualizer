@@ -20,6 +20,7 @@
     "@cfworker/json-schema": "4.1.8",
     "@cloudflare/vitest-plugin": "1.11.3",
     "@fontsource-variable/outfit": "5.3.1",
+    "chart.js": "3.9.1",
     "esbuild": "0.28.2",
     "html-minifier-terser": "7.2.0",
     "luxon": "3.7.2",
