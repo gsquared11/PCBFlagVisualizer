@@ -6,7 +6,7 @@ import { refreshCurrentFlag } from "./js/current-flag.js";
 import { todayAtBeach } from "./js/dates.js";
 import { loadDay, showDayFlags } from "./js/day.js";
 import { showError } from "./js/dom.js";
-import { refreshOutlook } from "./js/outlook.js";
+import { getOutlook, refreshOutlook } from "./js/outlook.js";
 import { initRibbon } from "./js/ribbon.js";
 import "./js/raw-table.js";
 
@@ -50,14 +50,17 @@ async function updateFlag(checkNow) {
   if (!document.hidden) await updateCalendar(await refreshCurrentFlag(checkNow));
 }
 
-// Redrawing the calendar drops keyboard focus, so it waits for a reading it doesn't have.
-// The browser's copy may be too old to have it either.
+// Loads the history again only for a reading it doesn't have. The browser's copy may be too
+// old to have it either.
 async function updateCalendar(latest) {
   if (latest && latest.date_time !== getHistory().at(-1)?.date_time) {
     await refreshCalendar({ cache: "no-cache" });
     showDayFlags(selectedDate);
   }
-  await refreshOutlook();
+  if (await refreshOutlook()) {
+    renderCalendar();
+    if (getOutlook().days.has(selectedDate)) showDayFlags(selectedDate);
+  }
 }
 
 function switchTab(name) {

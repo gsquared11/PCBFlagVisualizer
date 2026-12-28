@@ -1,59 +1,30 @@
 import { flagFollowUps, flagRuns } from "./analytics.js";
-import { emptyNode, flagKeyNode, h, summaryCard } from "./dom.js";
-import { formatDuration, formatInteger } from "./format.js";
+import { emptyNode, h, icon, shortLabel } from "./dom.js";
+import { formatDuration } from "./format.js";
 
-const picker = document.getElementById("followUpPicker");
-const summary = document.getElementById("followUpSummary");
-const bars = document.getElementById("followUpBars");
+const list = document.getElementById("followUps");
 
-let selectedLabel = null;
-
+/** For each flag, how long it usually flies and the share of each flag that replaced it. */
 export function renderFollowUps(history) {
-  const runs = flagRuns(history);
-  const groups = flagFollowUps(runs).filter((group) => group.completed > 0);
-
-  picker.replaceChildren(...groups.map((group) => flagKeyNode(group.flag, "", () => select(group))));
-  summary.replaceChildren();
-  bars.replaceChildren();
-
+  const groups = flagFollowUps(flagRuns(history)).filter((group) => group.completed > 0);
   if (!groups.length) {
-    bars.append(emptyNode("Not enough flag changes are on record yet."));
+    list.replaceChildren(h("li", emptyNode("Not enough flag changes are on record yet.")));
     return;
   }
 
-  // Keep the reader's choice across refreshes; otherwise open on the flag flying now.
-  const currentLabel = runs[runs.length - 1].flag.label;
-  select(
-    groups.find((group) => group.flag.label === selectedLabel) ||
-    groups.find((group) => group.flag.label === currentLabel) ||
-    groups[0]
-  );
-}
-
-function select(group) {
-  selectedLabel = group.flag.label;
-  picker.querySelectorAll(".flag-key").forEach((key) => {
-    key.setAttribute("aria-pressed", String(key.dataset.flag === group.flag.className));
-  });
-
-  const { longest } = group;
-  summary.replaceChildren(
-    summaryCard("Typical", formatDuration(group.medianHours), `median of ${formatInteger(group.completed)}`),
-    summaryCard("Longest", formatDuration(longest.hours), `${longest.start.toFormat("LLL d")} to ${longest.end.toFormat("LLL d, yyyy")}`)
-  );
-
-  const fills = [];
-  bars.replaceChildren(...group.next.map((item) => {
-    const fill = h("span.follow-up-fill", { dataset: { share: (item.share * 100).toFixed(1) } });
-    fills.push(fill);
+  const longest = Math.max(...groups.map((group) => group.medianHours));
+  list.replaceChildren(...groups.map(({ flag, medianHours, completed, next }) => {
+    const share = (item) => `${shortLabel(item.flag)} ${Math.round(item.share * 100)}%`;
     return h(
-      `li.follow-up-row.${item.flag.className}`,
-      h("span.follow-up-label", item.flag.label),
-      h("span.follow-up-track", fill),
-      h("span.follow-up-value", `${Math.round(item.share * 100)}% (${formatInteger(item.count)})`)
+      `li.follow-up.${flag.className}`,
+      h("span.sr-only", flag.label),
+      h("span.follow-up-track", { title: `${shortLabel(flag)}, median of ${completed}` },
+        h("span.follow-up-fill", { style: { width: `${((medianHours / longest) * 100).toFixed(1)}%` } }),
+        h("span.follow-up-time", formatDuration(medianHours))),
+      icon("next"),
+      h("span.sr-only", `then ${next.map(share).join(", ")}`),
+      h("span.follow-up-next", { "aria-hidden": "true" }, next.map((item) =>
+        h(`span.flag-chip.${item.flag.className}`, { title: share(item), style: { "flex-grow": item.count } })))
     );
   }));
-
-  // Set the widths a frame later so the bars grow from zero.
-  window.requestAnimationFrame(() => fills.forEach((fill) => { fill.style.width = `${fill.dataset.share}%`; }));
 }

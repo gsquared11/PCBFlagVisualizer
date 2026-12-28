@@ -1,7 +1,7 @@
 import { yearRibbons } from "./analytics.js";
-import { formatDate, formatDay, todayAtBeach } from "./dates.js";
-import { emptyNode, flagKeyNode, h } from "./dom.js";
-import { getFlagMeta, orderedFlagsFrom } from "./flags.js";
+import { formatDate, formatDay } from "./dates.js";
+import { emptyNode, flagKeyNode, h, icon, shortLabel } from "./dom.js";
+import { flagStretches, orderedFlagsFrom } from "./flags.js";
 import { formatInteger, sum } from "./format.js";
 
 const ribbon = document.getElementById("dayRibbon");
@@ -10,6 +10,13 @@ const detail = document.getElementById("dayRibbonDetail");
 const playButton = document.getElementById("ribbonPlayBtn");
 
 const HIGH_HAZARD = ["red-flag", "red-over-purple-flag", "double-red-flag"];
+
+function showPlayButton(playing) {
+  const label = playing ? "Stop" : "Play history";
+  playButton.replaceChildren(icon(playing ? "stop" : "play"));
+  playButton.title = label;
+  playButton.setAttribute("aria-label", label);
+}
 
 const state = {
   days: new Map(),
@@ -88,7 +95,7 @@ function showDetail(date) {
   if (!day) {
     const recorded = sum([...state.totals.values()]);
     const high = sum(HIGH_HAZARD.map((className) => state.totals.get(className) || 0));
-    detail.textContent = `${formatInteger(recorded)} days on record, ${Math.round((high / recorded) * 100)}% reached red or higher.`;
+    detail.textContent = `${formatInteger(recorded)} days, ${Math.round((high / recorded) * 100)}% red or double red`;
     return;
   }
 
@@ -96,24 +103,12 @@ function showDetail(date) {
     h("strong", formatDay(day.date)),
     h("span", dayText(day)),
     day.dominant && state.selectedDate === day.date &&
-      h("button.ghost-button", { type: "button", onclick: () => state.onOpen(day.date) }, "Open this day"),
+      h("button.ghost-button", { type: "button", onclick: () => state.onOpen(day.date) }, "Open"),
   ].filter(Boolean));
 }
 
-function dayText(day) {
-  if (!day.dominant) return "No readings were recorded.";
-
-  const counts = new Map();
-  day.flags.forEach((entry) => {
-    const { label } = getFlagMeta(entry.flag_type);
-    counts.set(label, (counts.get(label) || 0) + 1);
-  });
-
-  const readings = `${day.flags.length} ${day.flags.length === 1 ? "reading" : "readings"}`;
-  const allDay = day.date === todayAtBeach() ? "" : " all day";
-  if (counts.size === 1) return `${day.dominant.label}${allDay} (${readings}).`;
-  return `${readings}: ${[...counts].sort((a, b) => b[1] - a[1]).map(([label, count]) => `${count} ${label}`).join(", ")}.`;
-}
+// The flags in the order they flew.
+const dayText = (day) => (day.dominant ? flagStretches(day.flags).map(({ flag }) => shortLabel(flag)).join(", then ") : "No flags recorded");
 
 function selectDay(date) {
   state.selectedDate = state.selectedDate === date ? null : date;
@@ -150,7 +145,7 @@ function togglePlayback() {
   state.filter = null;
   applyFilter();
   cells.forEach((cell) => cell.classList.add("is-pending"));
-  playButton.textContent = "Stop";
+  showPlayButton(true);
 
   const counts = new Map();
   const duration = Math.min(12000, Math.max(4000, cells.length * 10));
@@ -168,7 +163,7 @@ function togglePlayback() {
     }
 
     showKeyCounts(counts);
-    if (shown) detail.textContent = `Through ${formatDate(cells[shown - 1].dataset.date)}`;
+    if (shown) detail.textContent = formatDate(cells[shown - 1].dataset.date);
 
     if (shown < cells.length) state.frame = window.requestAnimationFrame(step);
     else stopPlayback();
@@ -180,7 +175,7 @@ function togglePlayback() {
 function stopPlayback() {
   if (state.frame) window.cancelAnimationFrame(state.frame);
   state.frame = null;
-  playButton.textContent = "Play history";
+  showPlayButton(false);
   ribbon.querySelectorAll(".is-pending").forEach((cell) => cell.classList.remove("is-pending"));
   if (!state.totals.size) return;
   showKeyCounts(state.totals);

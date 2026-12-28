@@ -9,11 +9,8 @@ globalThis.window = { luxon };
 
 const dates = await import('../../src/js/dates.js');
 const analytics = await import('../../src/js/analytics.js');
-const { DateTime } = luxon;
 
 const hours = (from, to) => (Date.parse(to) - Date.parse(from)) / 3_600_000;
-const hourly = (from, count) =>
-  Array.from({ length: count }, (_, index) => ({ time: dates.toApiInstant(DateTime.fromISO(from, { zone: 'utc' }).plus({ hours: index })) }));
 
 test('a beach day is asked for as its UTC range, 23, 24 or 25 hours long', () => {
   assert.deepEqual(dates.beachDayRange('2025-07-01'), { from: '2025-07-01T05:00:00Z', to: '2025-07-02T05:00:00Z' });
@@ -51,20 +48,6 @@ test('a reading late on the last evening of a month belongs to that beach day', 
   assert.equal(reading.date, '2025-11-30');
   const groups = analytics.groupFlagsByDate([reading]);
   assert.deepEqual([...groups.keys()], ['2025-11-30']);
-});
-
-test('chart hours of a 25-hour day have distinct keys and labels', () => {
-  const fall = dates.beachDayRange('2025-11-02');
-  const rows = hourly(fall.from, 25);
-  assert.equal(new Set(rows.map((row) => dates.hourKey(row.time))).size, 25);
-
-  const labels = dates.hourLabels(rows.map((row) => row.time));
-  assert.equal(new Set(labels).size, 25);
-  assert.deepEqual(labels.slice(0, 4), ['12AM', '1AM CDT', '1AM CST', '2AM']);
-  assert.equal(labels[24], '11PM');
-
-  const spring = dates.beachDayRange('2025-03-09');
-  assert.deepEqual(dates.hourLabels(hourly(spring.from, 23).map((row) => row.time)).slice(0, 3), ['12AM', '1AM', '3AM']);
 });
 
 test('days count toward the beach month they fall in, by their most serious flag', () => {

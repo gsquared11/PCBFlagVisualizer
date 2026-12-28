@@ -1,12 +1,12 @@
 import { API } from "./config.js";
 import { apiGet } from "./api.js";
 import { formatDateTime } from "./dates.js";
-import { h, hideError, showError } from "./dom.js";
+import { h } from "./dom.js";
 import { titleCase } from "./format.js";
 
 const details = document.getElementById("rawDataDetails");
 const tableContainer = document.getElementById("tableContainer");
-const loading = document.getElementById("loadingContainer");
+const status = document.getElementById("tableStatus");
 const headers = document.getElementById("tableHeaders");
 const body = document.getElementById("tableBody");
 const pagination = document.getElementById("paginationContainer");
@@ -27,7 +27,7 @@ details.addEventListener("toggle", () => {
 });
 
 async function refreshTable() {
-  loading.style.display = "flex";
+  status.textContent = "Loading...";
   tableContainer.classList.remove("hidden");
 
   try {
@@ -38,11 +38,8 @@ async function refreshTable() {
     nextButton.disabled = payload.pagination?.next_offset == null;
     state.hasLoaded = true;
     pagination.classList.toggle("hidden", !details.open);
-    hideError();
   } catch (error) {
-    showError(`Failed to load raw data: ${error.message}`);
-  } finally {
-    loading.style.display = "none";
+    status.textContent = "Raw data could not be loaded.";
   }
 }
 
@@ -50,11 +47,8 @@ function renderTable(rows) {
   headers.replaceChildren();
   body.replaceChildren();
 
-  if (!rows.length) {
-    tableContainer.classList.add("hidden");
-    showError("No raw flag data is available.");
-    return;
-  }
+  status.textContent = rows.length ? "" : "No flags are on record yet.";
+  if (!rows.length) return;
 
   const columns = Object.keys(rows[0]).filter((column) => column !== "id");
   headers.append(...columns.map((column) => h("th", COLUMN_LABELS[column] || titleCase(column.replaceAll("_", " ")))));
