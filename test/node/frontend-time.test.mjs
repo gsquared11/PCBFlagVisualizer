@@ -1,5 +1,5 @@
 // Runs under Node (node --test): the frontend's UTC-to-beach-time helpers,
-// which the browser loads with Luxon from a CDN.
+// which the browser loads after Luxon.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as luxon from 'luxon';
