@@ -2,7 +2,7 @@ import { getHistory, loadSurf } from "./api.js";
 import { todayAtBeach } from "./dates.js";
 import { redFlagOutlook } from "./red-flag.js";
 
-// The coming days by date, each { date, feet, red, doubleRed }. `failed` says why there are none.
+// The coming days by date, each { date, feet, chance }. `failed` says why there are none.
 let outlook = { days: new Map(), failed: false };
 let from = "";
 let madeOn = "";

@@ -24,10 +24,7 @@ export function showDayFlags(date) {
 
   const forecast = getOutlook().days.get(date);
   if (date > todayAtBeach() && forecast) {
-    const chance = (name, value, words) => h("p.day-chance", icon(name), h("strong", formatChance(value)), words);
-    flags.replaceChildren(...(forecast.doubleRed === null
-      ? [chance("flag", forecast.red, "chance of a red flag")]
-      : [chance("flag", forecast.red, "chance of red or double red"), chance("flags", forecast.doubleRed, "chance of double red")]));
+    flags.replaceChildren(h("p.day-chance", icon("flag"), h("strong", formatChance(forecast.chance)), "chance of a red flag"));
     return;
   }
   if (!readings.length) {

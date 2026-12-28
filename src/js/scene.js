@@ -17,7 +17,9 @@ const SEA_FRAME_MS = 32; // The sea is the costly part, and 30 frames a second i
 const MAX_SEA_PIXELS = 520_000;
 const SLOW_FRAME_MS = 26;
 const GRID = [56, 28];
-const MOON = { height: 32, bearing: 222 }; // Out of view. Only its light on the water shows.
+const SAND = [0.72, 0.68, 0.6]; // How much light it reflects
+const DIM_FILL = [0.31, 0.3, 0.3];
+const MOON = { height: 32, bearing: 222 }; // Out of view. Only its light on the water and flag shows.
 
 let wind = 8; // In mph
 let sway = 0; // How far the ripples have run along the flag
@@ -223,12 +225,33 @@ function develop(time, sky) {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
+const brightness = ([red, green, blue]) => 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+
+/** Mostly white, as eyes adjust to a sunset. In its full orange, a yellow flag would look orange too. */
+function paler(color) {
+  const white = brightness(color);
+  return color.map((value) => white * 1.15 + (value - white) * 0.35);
+}
+
+/**
+ * What lights a flag besides the sun: the sky behind the viewer, and the white sand below, which
+ * throws back more light the higher the sun is. A little is added as the light dims, so red can't
+ * pass for double red.
+ */
+function surroundings({ zenith, haze, light, night }, sunHeight) {
+  const dim = Math.max(0, 1 - brightness(light)) ** 2;
+  const both = (part) => [0, 1, 2].map((index) => part(index) + dim * DIM_FILL[index]);
+  return {
+    sky: both((index) => 0.6 * haze[index] + 0.4 * zenith[index]),
+    ground: both((index) => light[index] * SAND[index] * (0.12 + 0.6 * sunHeight) * (1 - night) + 0.2 * haze[index]),
+  };
+}
+
 function paintFlag(sun, sky, raised) {
   const { gl, metal, cloth, plain, mesh } = gpu;
   const { width, height, flag: box } = size;
-  // A flag is lit at night too, or red could pass for double red.
-  const ambient = sky.haze.map((value) => 0.5 + 0.36 * sky.night + 0.4 * value);
-  const lit = { size: [width, height], ambient, lightColor: sky.light };
+  const [x, y, z] = lightFrom(sun, sky);
+  const lit = { size: [width, height], light: [x, -y, -z], lightColor: paler(sky.light), ...surroundings(sky, y) };
   const thick = box.width > 150 ? 8 : 6;
 
   gl.enable(gl.BLEND);
@@ -245,7 +268,7 @@ function paintFlag(sun, sky, raised) {
   gl.bindVertexArray(mesh);
   flag.colors.forEach((color, index) => {
     cloth.use({
-      ...lit, light: lightFrom(sun, sky), dye: linear(color), cloth: [reach, drop],
+      ...lit, dye: linear(color), cloth: [reach, drop],
       origin: [box.left + thick - 1, box.top + thick * 2.2 + index * (drop + 8) + lowered],
       sway: flag.outdated || stillness.matches ? 4 : sway + index * 0.5, wind: flag.outdated ? 0 : wind, still: Number(flag.outdated),
       opacity: flag.outdated ? 0.45 : Math.min(1, raised * 3),

@@ -6,7 +6,7 @@ import { emptyNode, h, hideError, icon, showError } from "./dom.js";
 import { flagStretches, mostSevereFlag } from "./flags.js";
 import { formatChance } from "./format.js";
 import { getOutlook } from "./outlook.js";
-import { isDoubleRed, isRed } from "./red-flag.js";
+import { isRed } from "./red-flag.js";
 
 const grid = document.getElementById("calendar-grid");
 const title = document.getElementById("calendarTitle");
@@ -121,7 +121,7 @@ export function renderCalendar() {
 
   outlookNote.classList.toggle("hidden", !isCurrent || (!outlook.size && !failed));
   outlookNote.replaceChildren(...(outlook.size
-    ? [...chanceKey(Boolean(grid.querySelector(".is-double"))), "Follow the flags posted at the beach."]
+    ? [icon("flag"), h("span", "Estimated chance of a red flag. Follow the flags posted at the beach.")]
     : ["The surf forecast could not be loaded."]));
 }
 
@@ -135,20 +135,14 @@ function moveMonth(delta) {
   grid.classList.add(delta > 0 ? "slide-next" : "slide-prev");
 }
 
-const chanceKey = (withDouble) => (withDouble
-  ? ["Estimated chance of ", icon("flag"), " red or double red, ", h("span.double-key", icon("flags")), " double red. "]
-  : [icon("flag"), " Estimated chance of a red flag. "]);
-
 function dayNode(date, readings, forecast, disabled) {
   const stretches = flagStretches(readings);
   const highest = readings.length ? mostSevereFlag(readings) : null;
-  // Once a flag has flown, the day's color says so. A slim chance of double red is only read out.
-  const red = forecast && !(highest && isRed(highest)) ? forecast.red : null;
-  const doubleRed = forecast && !(highest && isDoubleRed(highest)) ? forecast.doubleRed : null;
+  // Once red has flown, the day's color says so.
+  const chance = forecast && !(highest && isRed(highest)) ? forecast.chance : null;
   const words = [
-    stretches.map(({ flag }) => flag.label).join(", then ") || (red === null && "no flags recorded"),
-    red !== null && `estimated chance of a red flag ${formatChance(red)}`,
-    doubleRed !== null && `estimated chance of double red ${formatChance(doubleRed)}`,
+    stretches.map(({ flag }) => flag.label).join(", then ") || (chance === null && "no flags recorded"),
+    chance !== null && `estimated chance of a red flag ${formatChance(chance)}`,
   ];
 
   const button = h(
@@ -161,9 +155,7 @@ function dayNode(date, readings, forecast, disabled) {
       onclick: () => state.onSelect(date.toISODate()),
     },
     h("span.calendar-day-number", date.hasSame(state.month, "month") || date.day > 1 ? date.day : date.toFormat("LLL d")),
-    (red !== null || doubleRed >= 0.05) && h("span.calendar-day-chances",
-      red !== null && h("span.calendar-day-chance", icon("flag"), formatChance(red)),
-      doubleRed >= 0.05 && h("span.calendar-day-chance.is-double", icon("flags"), formatChance(doubleRed))),
+    chance !== null && h("span.calendar-day-chance", icon("flag"), formatChance(chance)),
     // A day whose flag changed shows each flag in order, as wide as the time it flew.
     stretches.length > 1 && h("span.calendar-day-changes", stretches.map(({ flag, readings: count }) =>
       h(`span.flag-chip.${flag.className}`, { style: { "flex-grow": count } })))
@@ -172,9 +164,9 @@ function dayNode(date, readings, forecast, disabled) {
   markSelected(button);
   if (highest) {
     button.classList.add("has-flags", highest.className);
-  } else if (red !== null) {
+  } else if (chance !== null) {
     button.classList.add("is-forecast");
-    button.style.setProperty("--chance", `${Math.round(red * 100)}%`);
+    button.style.setProperty("--chance", `${Math.round(chance * 100)}%`);
   }
   return button;
 }

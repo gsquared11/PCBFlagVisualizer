@@ -133,21 +133,8 @@
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
-.calendar-day-chances { display: grid; justify-items: start; gap: 0.2rem; }
 .calendar-day-chance .icon { width: 1.05rem; height: 1.05rem; }
 .is-forecast .icon { color: color-mix(in srgb, var(--f-red), #fff 15%); }
-
-/* Double red stands on its own color, here and in the key */
-.calendar-day-chance.is-double,
-.double-key {
-  margin-left: -0.2rem;
-  padding: 0 0.35rem 0 0.2rem;
-  background: var(--f-double-red);
-  border-radius: 4px;
-  color: #fff;
-}
-.calendar-day-chance.is-double .icon,
-.outlook-note .double-key .icon { color: inherit; }
 
 /* Each flag of a day that changed, first to last */
 .calendar-day-changes {
@@ -212,7 +199,6 @@
   gap: 0.5rem;
   margin: 0;
 }
-.day-chance + .day-chance { margin-top: 0.35rem; }
 .day-chance .icon { color: var(--f-red); }
 .day-chance strong { font-size: 1.75rem; font-weight: 800; line-height: 1.2; }
 
@@ -247,11 +233,13 @@
 }
 
 .outlook-note {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 1.1rem 0 0;
   color: var(--ink-2);
 }
-.outlook-note .icon { width: 1.2rem; height: 1.2rem; vertical-align: -0.25rem; color: var(--f-red); }
-.double-key { display: inline-block; margin: 0; padding: 0 0.1rem; }
+.outlook-note .icon { color: var(--f-red); }
 
 @media (max-width: 640px) {
   .calendar-grid { gap: 4px; }
@@ -270,8 +258,6 @@
   .calendar-day-number { font-size: 1rem; line-height: 1.1; }
   .calendar-day-chance { font-size: 0.8125rem; line-height: 1; }
   .calendar-day-chance .icon { display: none; }
-  .calendar-day-chances { justify-items: center; gap: 1px; }
-  .calendar-day-chance.is-double { margin: 0; padding: 0 0.2rem; }
 }
 
 @media (max-width: 360px) {

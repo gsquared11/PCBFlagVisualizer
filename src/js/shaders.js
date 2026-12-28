@@ -190,6 +190,7 @@ uniform float sway, wind, still;
 in vec2 grid;
 out vec2 weave;
 out vec3 face;
+out float stand;
 
 float fold(vec2 p) {
   float loose = smoothstep(0., .4, p.x);
@@ -203,7 +204,8 @@ float fold(vec2 p) {
 void main() {
   float e = .004;
   float z = fold(grid);
-  face = vec3((z - fold(grid + vec2(e, 0))) / e, (z - fold(grid + vec2(0, e))) / e, 1.);
+  face = vec3((z - fold(grid + vec2(e, 0))) / e, (z - fold(grid + vec2(0, e))) / e * cloth.x / cloth.y, 1.);
+  stand = z;
   float sag = (1. - min(wind, 20.) / 20.) * .34 * mix(1., 1.25, still) + .03;
   vec2 at = origin + vec2(
     grid.x * cloth.x * (1. - sag * .22) + z * cloth.x * .32,
@@ -212,31 +214,63 @@ void main() {
   gl_Position = vec4(at / size * vec2(2, -2) + vec2(-1, 1), 0, 1);
 }`;
 
-/** Lit from in front by the sky and from behind by the sun, which glows through the cloth. */
+/**
+ * Cloth in the scene's own light, with x to the right, y down and z toward the viewer.
+ *
+ * - The sun lights the side it is on. From behind, it glows through the weave, deeper in color.
+ * - The sky lights what faces up, and sunlit sand and water light what faces down.
+ * - Folds are darker where they fall back, in the shade of the ones beside them.
+ * - `crease` adds the lines that pull from the two corners tied to the pole.
+ */
 export const FABRIC = `${HEAD}
-uniform vec3 dye, light, lightColor, ambient;
+uniform vec3 dye, light, lightColor, sky, ground;
 uniform vec2 cloth;
 uniform float opacity;
 in vec2 weave;
 in vec3 face;
+in float stand;
 out vec4 color;
 
-void main() {
-  vec3 normal = normalize(face);
-  float front = max(dot(normal, normalize(vec3(-.55, -.45, .75))), 0.);
-  float through = max(dot(normal, normalize(vec3(light.x, -light.y, .35))), 0.);
-  vec2 thread = weave * cloth;
-  float texture = 1. + (sin(thread.x * 2.6) * sin(thread.y * 2.6)) * .025;
-  vec2 edge = min(weave, 1. - weave) * cloth;
-  float hem = mix(.8, 1., smoothstep(2.6, 3.4, min(edge.y, cloth.x - thread.x))) * mix(.72, 1., smoothstep(4.6, 5.6, thread.x));
-  float stitch = 1. - .16 * step(abs(min(edge.y, cloth.x - thread.x) - 5.), .5) * step(.4, fract((thread.x + thread.y) * .22));
+float pull(vec2 from) {
+  float reach = length(from);
+  return sin(atan(from.y, from.x + .02) * 15.) * .009 * smoothstep(0., .12, reach) * exp(-reach * 4.5);
+}
 
-  vec3 lit = ambient * (.5 + .55 * front) + lightColor * (front * .32 + through * .26);
-  vec3 seen = pow(clamp(dye * lit * texture * hem * stitch, 0., 1.), vec3(1. / 2.2));
-  color = vec4(seen, 1) * opacity;
+float crease(vec2 p) {
+  float drop = cloth.y / cloth.x;
+  return pull(p * vec2(1, drop)) + pull(vec2(p.x, (1. - p.y) * drop));
+}
+
+void main() {
+  float e = .004;
+  float here = crease(weave);
+  vec2 fine = vec2(here - crease(weave + vec2(e, 0)), here - crease(weave + vec2(0, e))) / e;
+  vec3 normal = normalize(vec3(face.xy * 1.9 + fine, 1));
+  float toward = dot(normal, light);
+  float hollow = smoothstep(-.055, .045, stand);
+  float shade = mix(.45, 1., hollow);
+
+  vec3 deep = pow(dye, vec3(1.22));
+  vec3 around = mix(ground, sky, .5 - .5 * normal.y) * mix(.45, 1.1, hollow);
+  float front = .5 * (sqrt(toward * toward + .02) + toward);
+  float through = .5 * (sqrt(toward * toward + .02) - toward);
+  vec3 seen = deep * around + lightColor * shade * (deep * front * .8 + deep * through * through * .75);
+
+  float sheen = pow(max(dot(normal, normalize(light + vec3(0, 0, 1.2))), 0.), 14.);
+  seen += (dye + .15) * lightColor * sheen * max(toward, 0.) * .12;
+
+  vec2 thread = weave * cloth;
+  float inner = min(min(weave.y, 1. - weave.y) * cloth.y, cloth.x - thread.x);
+  float hem = mix(.74, 1., smoothstep(2.6, 3.4, inner)) * mix(.66, 1., smoothstep(4.6, 5.6, thread.x));
+  float stitch = 1. - .16 * step(abs(inner - 5.), .5) * step(.4, fract((thread.x + thread.y) * .22));
+  seen *= hem * stitch * (1. + sin(thread.x * 2.6) * sin(thread.y * 2.6) * .025);
+
+  float most = max(max(seen.r, seen.g), max(seen.b, 1e-4));
+  seen *= (1. - exp(-most * 1.55)) / most;
+  color = vec4(pow(seen, vec3(1. / 2.2)), 1) * opacity;
 }`;
 
-/** A white pole that fades into the page at its foot, with a gilded ball on top. */
+/** A white pole that fades into the page at its foot, with a gilded ball on top, in the same light. */
 export const POLE = `${HEAD}
 uniform vec2 size;
 uniform vec4 box;
@@ -248,26 +282,29 @@ void main() {
 }`;
 
 export const METAL = `${HEAD}
-uniform vec3 lightColor, ambient;
+uniform vec3 light, lightColor, sky, ground;
 uniform vec4 box;
 uniform float ball, foot;
 in vec2 at;
 out vec4 color;
 
+vec3 lit(vec3 normal, vec3 paint, float gloss, float shine) {
+  vec3 around = mix(ground, sky, .5 - .5 * normal.y) * mix(.45, 1.1, normal.z);
+  float sheen = pow(max(dot(normal, normalize(light + vec3(0, 0, 1.2))), 0.), gloss);
+  return paint * (around + lightColor * max(dot(normal, light), 0.)) + (lightColor + sky * .4) * sheen * shine;
+}
+
 void main() {
   vec2 p = at * 2. - 1.;
+  vec3 seen;
+  float alpha;
   if (ball > .5) {
     float r = dot(p, p);
-    float edge = smoothstep(1., .86, r);
-    vec3 normal = vec3(p, sqrt(max(1. - r, 0.)));
-    float lit = max(dot(normal, normalize(vec3(-.5, -.6, .7))), 0.);
-    vec3 gold = vec3(.72, .45, .13) * (ambient * .6 + lightColor * lit * .8 + ambient * lit * .6) + pow(lit, 26.) * .8;
-    color = vec4(pow(1. - exp(-gold * 1.7), vec3(1. / 2.2)), 1) * edge;
-    return;
+    seen = lit(vec3(p, sqrt(max(1. - r, 0.))), vec3(.78, .5, .16), 22., .7);
+    alpha = smoothstep(1., .86, r);
+  } else {
+    seen = lit(vec3(p.x, 0., sqrt(max(1. - p.x * p.x, 0.))), vec3(.8, .82, .84), 18., .1);
+    alpha = smoothstep(1., .8, abs(p.x)) * smoothstep(1., 1. - foot, at.y);
   }
-  float turn = sqrt(max(1. - p.x * p.x, 0.));
-  float lit = max(dot(vec3(p.x, 0., turn), normalize(vec3(-.6, 0., .7))), 0.);
-  vec3 paint = vec3(.8, .82, .84) * (ambient * (.3 + .5 * lit) + lightColor * lit * .45) + pow(lit, 18.) * .12;
-  float alpha = smoothstep(1., .8, abs(p.x)) * smoothstep(1., 1. - foot, at.y);
-  color = vec4(pow(1. - exp(-paint * 1.7), vec3(1. / 2.2)), 1) * alpha;
+  color = vec4(pow(1. - exp(-seen * 1.55), vec3(1. / 2.2)), 1) * alpha;
 }`;
