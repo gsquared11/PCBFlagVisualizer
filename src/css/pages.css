@@ -3,6 +3,7 @@
    ============================================================ */
 #aboutSection { max-width: 46rem; }
 #aboutSection p { margin: 0 0 1rem; }
+#aboutSection h2:not(:first-child) { margin-top: 2.25rem; }
 
 #aboutSection ul {
   margin: 1.5rem 0;
@@ -79,10 +80,6 @@
 .raw-data-section summary span {
   font-size: 1.2rem;
   font-weight: 800;
-}
-.raw-data-section summary small {
-  font-size: 1rem;
-  color: var(--ink-2);
 }
 
 .table-container { border-top: 1px solid var(--line); }

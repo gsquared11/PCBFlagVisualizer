@@ -11,6 +11,13 @@ export function formatInteger(value) {
   return new Intl.NumberFormat("en-US").format(value || 0);
 }
 
+/** A chance from 0 to 1 to the nearest 5%, which is as fine as the backtest supports. */
+export function formatChance(chance) {
+  if (chance < 0.05) return "<5%";
+  if (chance > 0.95) return ">95%";
+  return `${Math.round(chance * 20) * 5}%`;
+}
+
 export function titleCase(value) {
   return String(value).replace(/\w\S*/g, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
 }

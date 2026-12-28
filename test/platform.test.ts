@@ -137,7 +137,7 @@ describe("routing", () => {
     expect(html).toContain('src="./app.js"');
     const api = await env.ASSETS.fetch("https://pcb.example.test/js/config.js");
     // The assets are minified, so match the route however it is spaced.
-    expect(await api.text()).toMatch(/readings:\s*"\/api\/readings"/);
+    expect(await api.text()).toMatch(/flagHistory:\s*"\/api\/flag-history"/);
   });
 
   it("returns a 500 without internals when D1 fails", async () => {

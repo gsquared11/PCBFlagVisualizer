@@ -45,6 +45,11 @@ export const compactLegend = () => ({
   labels: isCompact() ? { boxWidth: 7, padding: 12, font: { size: 13 } } : {},
 });
 
-export function lineSeries(label, data, borderColor, backgroundColor, yAxisID, extra = {}) {
-  return { label, data, borderColor, backgroundColor, yAxisID, pointRadius: 0, tension: 0.25, ...extra };
+export function lineSeries(label, data, color, extra = {}) {
+  return { label, data, borderColor: color, backgroundColor: `${color}1f`, borderWidth: 2, pointRadius: 0, tension: 0.25, ...extra };
+}
+
+/** One colored band of a stacked bar, with a gap in the panel's color between bands. */
+export function stackedSeries(label, data, color) {
+  return { label, data, backgroundColor: color, borderColor: "#14283d", borderWidth: 1, borderSkipped: false, stack: "flags" };
 }

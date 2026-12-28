@@ -1,27 +1,30 @@
 import { getHistory } from "./js/api.js";
-import { initCalendar, refreshCalendar, renderCalendar, selectDate, showMonthOf } from "./js/calendar.js";
+import { initCalendar, refreshCalendar, renderCalendar, selectDate } from "./js/calendar.js";
 import { applyChartDefaults } from "./js/charts.js";
 import { refreshCharts } from "./js/charts-tab.js";
 import { refreshCurrentFlag } from "./js/current-flag.js";
-import { dateInput, initDayLookup, loadDay } from "./js/day.js";
+import { todayAtBeach } from "./js/dates.js";
+import { loadDay, showDayFlags } from "./js/day.js";
 import { showError } from "./js/dom.js";
+import { refreshOutlook } from "./js/outlook.js";
 import { initRibbon } from "./js/ribbon.js";
 import "./js/raw-table.js";
 
 const menu = document.querySelector(".site-menu");
 const tabs = Array.from(document.querySelectorAll("[role='tab']"));
 const panels = Array.from(document.querySelectorAll(".tab-content"));
-const lookupPanel = document.querySelector(".date-picker-container");
+const dayPanel = document.getElementById("dayPanel");
+const sideBySide = window.matchMedia("(min-width: 1040px)"); // As in calendar.css
+
+let selectedDate = todayAtBeach();
 
 document.addEventListener("DOMContentLoaded", init);
 
 async function init() {
   applyChartDefaults();
   initCalendar({ onSelect: (date) => showDay(date, true) });
-  initDayLookup({ onLookup: (date) => showDay(date) });
   initRibbon({
     onOpen: (date) => {
-      showMonthOf(date);
       switchTab("calendar");
       showDay(date, true);
     },
@@ -36,21 +39,25 @@ async function init() {
 
   try {
     const [flag] = await Promise.allSettled([refreshCurrentFlag(), refreshCalendar()]);
-    updateCalendar(flag.value);
-    switchTab("calendar");
+    showDay(selectedDate);
+    await updateCalendar(flag.value);
   } catch (error) {
     showError(`Failed to initialize app: ${error.message}`);
   }
 }
 
 async function updateFlag(checkNow) {
-  if (!document.hidden) updateCalendar(await refreshCurrentFlag(checkNow));
+  if (!document.hidden) await updateCalendar(await refreshCurrentFlag(checkNow));
 }
 
 // Redrawing the calendar drops keyboard focus, so it waits for a reading it doesn't have.
 // The browser's copy may be too old to have it either.
-function updateCalendar(latest) {
-  if (latest && latest.date_time !== getHistory().at(-1)?.date_time) refreshCalendar({ cache: "no-cache" });
+async function updateCalendar(latest) {
+  if (latest && latest.date_time !== getHistory().at(-1)?.date_time) {
+    await refreshCalendar({ cache: "no-cache" });
+    showDayFlags(selectedDate);
+  }
+  await refreshOutlook();
 }
 
 function switchTab(name) {
@@ -65,12 +72,13 @@ function switchTab(name) {
   if (name === "calendar") renderCalendar();
 }
 
-// Highlights the day in the calendar and loads its flags and weather below.
+// Highlights the day in the calendar and shows its flags and weather beside it, or below on
+// narrow screens, where the page scrolls to them.
 function showDay(date, scroll = false) {
+  selectedDate = date;
   selectDate(date);
-  dateInput.value = date;
   loadDay(date);
-  if (scroll) lookupPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (scroll && !sideBySide.matches) dayPanel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function watchStickyMenu() {

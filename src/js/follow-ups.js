@@ -36,12 +36,10 @@ function select(group) {
     key.setAttribute("aria-pressed", String(key.dataset.flag === group.flag.className));
   });
 
-  const [mostLikely] = group.next;
   const { longest } = group;
   summary.replaceChildren(
     summaryCard("Typical", formatDuration(group.medianHours), `median of ${formatInteger(group.completed)}`),
-    summaryCard("Longest", formatDuration(longest.hours), `${longest.start.toFormat("LLL d")} to ${longest.end.toFormat("LLL d, yyyy")}`),
-    summaryCard("Replaced by", mostLikely.flag.label, `${Math.round(mostLikely.share * 100)}% of the time`)
+    summaryCard("Longest", formatDuration(longest.hours), `${longest.start.toFormat("LLL d")} to ${longest.end.toFormat("LLL d, yyyy")}`)
   );
 
   const fills = [];

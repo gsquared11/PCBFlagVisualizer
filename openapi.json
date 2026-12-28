@@ -130,7 +130,7 @@
           "Flags"
         ],
         "summary": "Every reading since consistent collection began, oldest first",
-        "description": "Readings since 2025-02-28T06:00:00Z (midnight CST). The Charts tab computes month and all-time counts from this in the browser.",
+        "description": "Readings since 2025-02-28T06:00:00Z (midnight CST). The viewer draws its calendar and charts and estimates red flag chances from this in the browser.",
         "x-auth": "public",
         "security": [],
         "responses": {
@@ -264,6 +264,47 @@
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "502": {
+            "$ref": "#/components/responses/UpstreamError"
+          },
+          "504": {
+            "$ref": "#/components/responses/UpstreamTimeout"
+          }
+        }
+      }
+    },
+    "/api/surf": {
+      "get": {
+        "operationId": "surf",
+        "tags": [
+          "Weather"
+        ],
+        "summary": "Highest wave each day, past and forecast",
+        "description": "One wave height per day from 2025-02-28 through five days after today in UTC. Each is the highest hourly value from 13:00 through 22:00 UTC, which is daytime at the beach, so date is also the beach's calendar date. Days without marine data are left out. Edge cache: one hour, or one day for heights more than two days old.",
+        "x-auth": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Days, oldest first.",
+            "headers": {
+              "X-Cache": {
+                "$ref": "#/components/headers/X-Cache"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Surf"
+                }
+              }
+            }
           },
           "405": {
             "$ref": "#/components/responses/MethodNotAllowed"
@@ -870,6 +911,36 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/HourlyMarine"
+            }
+          }
+        }
+      },
+      "Surf": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "days"
+        ],
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "date",
+                "wave_height_ft"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "wave_height_ft": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
             }
           }
         }

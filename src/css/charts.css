@@ -1,20 +1,28 @@
 /* ============================================================
    Charts
    ============================================================ */
-.chart-section { margin-bottom: 2.5rem; }
-.chart-section:last-child { margin-bottom: 0; }
-.chart-section > h2 { margin-bottom: 0.75rem; }
-
 .chart-pair {
   display: grid;
   gap: 1.5rem;
 }
 .chart-pair .chart-panel {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   margin: 0;
 }
 
 .chart-panel { container-type: inline-size; }
+.chart-panel h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+.chart-panel h3 {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
 
 .chart-panel-header {
   display: flex;
@@ -24,7 +32,7 @@
   gap: 0.5rem 1rem;
   margin-bottom: 1rem;
 }
-.chart-panel-header + .chart-instructions { margin-top: -0.5rem; }
+.chart-panel-header h2 { margin: 0; }
 
 .ghost-button {
   min-height: 44px;
@@ -44,22 +52,6 @@
   box-shadow: none;
   color: var(--ink-3);
   cursor: not-allowed;
-}
-
-/* Flag colors shared by the picker buttons, the day squares and the follow-up bars */
-.flag-key,
-.ribbon-day,
-.follow-up-row { --flag-swatch: var(--f-none); }
-:is(.flag-key, .ribbon-day, .follow-up-row).green-flag      { --flag-swatch: var(--f-green); }
-:is(.flag-key, .ribbon-day, .follow-up-row).yellow-flag     { --flag-swatch: var(--f-yellow); }
-:is(.flag-key, .ribbon-day, .follow-up-row).red-flag        { --flag-swatch: var(--f-red); }
-:is(.flag-key, .ribbon-day, .follow-up-row).double-red-flag { --flag-swatch: var(--f-double-red); }
-:is(.flag-key, .ribbon-day, .follow-up-row).purple-flag     { --flag-swatch: var(--f-purple); }
-:is(.flag-key, .ribbon-day, .follow-up-row).red-over-purple-flag {
-  --flag-swatch: linear-gradient(180deg, var(--f-red) 0 50%, var(--f-purple) 50%);
-}
-:is(.flag-key, .ribbon-day, .follow-up-row).yellow-over-purple-flag {
-  --flag-swatch: linear-gradient(180deg, var(--f-yellow) 0 50%, var(--f-purple) 50%);
 }
 
 .flag-keys {
@@ -217,76 +209,23 @@
   white-space: nowrap;
 }
 
+/* Fills the panel when the one beside it is taller. Out of the flow, the canvas lets it shrink again. */
 .chart {
   position: relative;
-  height: 280px;
+  flex: 1 0 340px;
 }
-.chart-wide { height: 380px; }
-
-.pattern-heatmap {
-  display: grid;
-  grid-template-columns: minmax(3.25rem, 0.5fr) repeat(6, minmax(3.5rem, 1fr));
-  gap: 6px;
-  overflow-x: auto;
-  /* Room for the selected and focus rings, which a scrolling box would clip */
-  margin: -6px;
-  padding: 6px;
+.chart canvas {
+  position: absolute;
+  inset: 0;
 }
-
-.heatmap-axis {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2rem;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  color: var(--ink-2);
-}
-.heatmap-day { justify-content: flex-start; }
-
-.heatmap-cell {
-  min-height: 48px;
-  padding: 0.35rem;
-  background: var(--surface-2);
-  border: 0;
-  border-radius: var(--radius);
-  color: var(--on-flag);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  transition: filter var(--transition);
-}
-.heatmap-cell:not(.empty) { box-shadow: var(--block-shade); }
-.heatmap-cell:not(.empty):hover { filter: brightness(1.07); }
-
-.heatmap-cell.selected {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-
-.heatmap-cell.empty {
-  border: 1px dashed var(--line-strong);
-  color: var(--ink-3);
-  cursor: default;
-}
-
-.heatmap-cell.level-0,
-.heatmap-cell.level-1 { background: var(--f-green); color: var(--on-flag-light); }
-.heatmap-cell.level-2 { background: var(--f-yellow); color: var(--on-flag-light); }
-.heatmap-cell.level-3,
-.heatmap-cell.level-4 { background: var(--f-purple); }
-.heatmap-cell.level-5 { background: var(--f-red); }
-.heatmap-cell.level-6,
-.heatmap-cell.level-7 { background: var(--f-double-red); }
 
 @media (min-width: 960px) {
   .chart-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .chart-pair .chart-wide { height: 340px; }
 }
 
 /* Panels narrow enough to need it, whether on a phone or side by side on a desktop */
 @container (max-width: 600px) {
-  .summary-grid,
-  .pattern-detail { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 1rem 1.25rem; }
+  .summary-grid { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 1rem 1.25rem; }
   .summary-v { font-size: 1.2rem; }
 }
 

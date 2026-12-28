@@ -48,9 +48,22 @@ export function formatDate(value) {
   return date.isValid ? date.toFormat("MMM d, yyyy") : value;
 }
 
+/** A beach day with its weekday, such as "Sun, Dec 20, 2026". */
+export function formatDay(date) {
+  return DateTime.fromISO(date, { zone: BEACH_TIME_ZONE }).toFormat("ccc, LLL d, yyyy");
+}
+
 export function formatTime(value) {
   const date = parseInstant(value);
   return date.isValid ? `${date.toFormat("h:mm a")} ${timeZoneAbbr(date)}` : "";
+}
+
+/** "2:00 AM to 10:00 AM CST", or one time when both are the same. */
+export function formatTimeSpan(from, to) {
+  if (from === to) return formatTime(from);
+  const start = parseInstant(from);
+  const sameZone = timeZoneAbbr(start) === timeZoneAbbr(parseInstant(to));
+  return `${sameZone ? start.toFormat("h:mm a") : formatTime(from)} to ${formatTime(to)}`;
 }
 
 /**

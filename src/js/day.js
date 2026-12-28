@@ -1,216 +1,115 @@
-import { flagSeverityByHour } from "./analytics.js";
 import { API } from "./config.js";
-import { apiGet } from "./api.js";
-import { compactLegend, destroyChart, isCompact, lineSeries, renderChart, tickFont } from "./charts.js";
-import { beachDayRange, formatDate, formatTime, hourKey, hourLabels, todayAtBeach } from "./dates.js";
-import { emptyNode, h, showError, summaryCard } from "./dom.js";
-import { countFlagChanges, getFlagMeta, mostCommonFlag, mostSevereFlag, severityLabel } from "./flags.js";
+import { apiGet, getHistory } from "./api.js";
+import { destroyChart, isCompact, lineSeries, renderChart, tickFont } from "./charts.js";
+import { beachDayRange, formatDay, formatTimeSpan, hourKey, hourLabels } from "./dates.js";
+import { emptyNode, h, summaryCard } from "./dom.js";
+import { flagStretches } from "./flags.js";
 import { formatNumber, formatRange, isNumber, max } from "./format.js";
 
-export const dateInput = document.getElementById("flagDate");
-const dateError = document.getElementById("datepickerError");
-const daySummary = document.getElementById("daySummaryContainer");
-const dayFlags = document.getElementById("flagsByDayContainer");
-const weatherPanel = document.getElementById("weatherChartContainer");
-const weatherSummary = document.getElementById("weatherSummary");
-const weatherChart = document.getElementById("weatherChart");
+const title = document.getElementById("dayTitle");
+const flagList = document.getElementById("dayFlags");
+const weatherSummary = document.getElementById("dayWeather");
+const charts = document.getElementById("dayCharts");
+const surfChart = document.getElementById("daySurfChart");
+const windChart = document.getElementById("dayWindChart");
 
-export function initDayLookup({ onLookup }) {
-  const today = todayAtBeach();
-  dateInput.max = today;
-  if (!dateInput.value) dateInput.value = today;
+let shownDate = null;
 
-  dateInput.addEventListener("input", () => {
-    if (!dateInput.value) clearDay();
-  });
+export function showDayFlags(date) {
+  const history = getHistory();
+  const readings = history.filter((reading) => reading.date === date);
+  title.textContent = formatDay(date);
 
-  document.getElementById("loadFlagsByDayBtn").addEventListener("click", () => {
-    const missing = !dateInput.value;
-    dateError.textContent = missing ? "Please select a date." : "";
-    dateError.classList.toggle("hidden", !missing);
-    if (!missing) onLookup(dateInput.value);
-  });
-}
-
-// The API works in UTC, so a beach day is asked for as its UTC range: 23, 24
-// or 25 hours long.
-export async function loadDay(date) {
-  clearDay(false);
-
-  try {
-    const range = beachDayRange(date);
-    const flags = await apiGet(API.readings, range);
-    renderFlags(flags, date);
-    await loadWeather(date, range, flags);
-  } catch (error) {
-    showError(`Failed to load selected date: ${error.message}`);
-    weatherPanel.classList.add("hidden");
-  }
-}
-
-function clearDay(hideWeather = true) {
-  [daySummary, dayFlags, weatherSummary, weatherChart].forEach((node) => node.replaceChildren());
-  destroyChart("weather");
-  if (hideWeather) weatherPanel.classList.add("hidden");
-}
-
-function renderFlags(flags, date) {
-  if (!flags.length) {
-    daySummary.replaceChildren(summaryCard("Flags", "No records", formatDate(date)));
-    dayFlags.replaceChildren(emptyNode(`No flags recorded for ${formatDate(date)}.`));
+  if (!readings.length) {
+    flagList.replaceChildren(emptyNode(history.length ? "No flags were recorded." : "Flags could not be loaded."));
     return;
   }
 
-  const mostCommon = mostCommonFlag(flags);
-  const highest = mostSevereFlag(flags);
-  const changes = countFlagChanges(flags);
+  flagList.replaceChildren(h("ol.flags-list", flagStretches(readings).map(({ flag, from, to }) => h(
+    "li.flag-entry",
+    h(`span.flag-chip.${flag.className}`),
+    h("strong", flag.label),
+    h("span.flag-entry-time", formatTimeSpan(from, to))
+  ))));
+}
 
-  daySummary.replaceChildren(
-    summaryCard("Most common", mostCommon.label, `${mostCommon.count} of ${flags.length} readings`),
-    summaryCard("Highest hazard", highest.label, severityLabel(highest.severity)),
-    summaryCard("Flag changes", String(changes), changes === 1 ? "change recorded" : "changes recorded")
+export async function loadDay(date) {
+  shownDate = date;
+  showDayFlags(date);
+
+  let weather;
+  try {
+    // The API works in UTC, so a beach day is asked for as its UTC range: 23, 24 or 25 hours.
+    weather = await apiGet(API.weatherData, beachDayRange(date));
+  } catch (error) {
+    weather = null;
+  }
+  // Another day may have been chosen while this one loaded.
+  if (shownDate === date) renderWeather(weather);
+}
+
+function renderWeather(weather) {
+  const hourly = weather?.hourly_data || [];
+  const marine = weather?.marine_data || [];
+  charts.classList.toggle("hidden", !hourly.length);
+
+  if (!hourly.length) {
+    destroyChart("daySurf");
+    destroyChart("dayWind");
+    weatherSummary.replaceChildren(emptyNode("Weather and surf could not be loaded."));
+    return;
+  }
+
+  const { summary } = weather;
+  const values = (key) => marine.map((row) => row[key]).filter(isNumber);
+  const waves = values("wave_height_ft");
+  const currents = values("ocean_current_mph");
+  const withUnit = (value, digits, unit) => (isNumber(value) ? `${formatNumber(value, digits)} ${unit}` : "N/A");
+
+  weatherSummary.replaceChildren(
+    summaryCard("Highest surf", withUnit(max(waves), 1, "ft"), currents.length && `current ${formatNumber(max(currents), 1)} mph`),
+    summaryCard("Highest wind", withUnit(summary.wind_max, 0, "mph"), isNumber(summary.wind_gust_max) && `gusts to ${formatNumber(summary.wind_gust_max, 0)} mph`),
+    summaryCard("Air", formatRange(summary.temp_min, summary.temp_max, "°F")),
+    summaryCard("Rain", withUnit(summary.precipitation_sum, 2, "in"))
   );
 
-  dayFlags.replaceChildren(h("ol.flags-list", flags.map((entry) => {
-    const flag = getFlagMeta(entry.flag_type);
-    return h(
-      "li.flag-entry",
-      { dataset: { flagType: flag.label }, style: { "--fc": flag.color } },
-      h("strong", flag.label),
-      h("em", formatTime(entry.date_time))
-    );
-  })));
-}
-
-async function loadWeather(date, range, flags) {
-  if (date > todayAtBeach()) {
-    weatherPanel.classList.add("hidden");
-    return;
-  }
-
-  try {
-    renderWeather(await apiGet(API.weatherData, range), flags);
-  } catch (error) {
-    destroyChart("weather");
-    weatherSummary.replaceChildren(emptyNode("Weather and marine data are unavailable for this date."));
-    weatherChart.replaceChildren();
-  }
-  weatherPanel.classList.remove("hidden");
-}
-
-function renderWeather(weather, flags) {
-  const hourly = weather.hourly_data || [];
-  const marine = weather.marine_data || [];
-
-  weatherSummary.replaceChildren(...summaryCards(weather.summary, marine));
-
-  if (!hourly.length && !marine.length) {
-    destroyChart("weather");
-    weatherChart.replaceChildren(emptyNode("No hourly weather data was returned."));
-    return;
-  }
-
-  renderWeatherChart(hourly, marine, flags);
-}
-
-function summaryCards(summary = {}, marine = []) {
-  const values = (rows, key) => rows.map((row) => row[key]).filter(isNumber);
-  const waves = values(marine, "wave_height_ft");
-  const currents = values(marine, "ocean_current_mph");
-
-  return [
-    summaryCard("Air", formatRange(summary.temp_min, summary.temp_max, "°F"), "daily temperature range"),
-    summaryCard("Wind", `${formatNumber(summary.wind_max, 0)} mph`, `gusts to ${formatNumber(summary.wind_gust_max, 0)} mph`),
-    summaryCard("Rain", isNumber(summary.precipitation_sum) ? `${formatNumber(summary.precipitation_sum, 2)} in` : "N/A", "daily total"),
-    summaryCard("Surf", waves.length ? `${formatNumber(max(waves), 1)} ft` : "N/A", currents.length ? `current ${formatNumber(max(currents), 1)} mph` : "marine forecast unavailable"),
-  ];
-}
-
-function renderWeatherChart(hourly, marine, flags) {
-  const compact = isCompact();
-  const font = tickFont();
   // Rows are matched by UTC hour, which stays unique on the 25-hour fall-back day.
   const labels = hourLabels(hourly.map((row) => row.time));
-  const marineByHour = new Map(marine.map((row) => [hourKey(row.time), row]));
-  const marineValues = (key) => hourly.map((row) => marineByHour.get(hourKey(row.time))?.[key] ?? null);
+  const surfByHour = new Map(marine.map((row) => [hourKey(row.time), row.wave_height_ft]));
+  renderHours("daySurf", surfChart, labels, [
+    lineSeries("Surf", hourly.map((row) => surfByHour.get(hourKey(row.time)) ?? null), "#3fa1c0", { fill: "origin", spanGaps: true }),
+  ], "ft", 1);
+  renderHours("dayWind", windChart, labels, [
+    lineSeries("Wind", hourly.map((row) => row.wind_speed), "#9fb2c6", { fill: "origin" }),
+    lineSeries("Gusts", hourly.map((row) => row.wind_gust), "#e7eef6", { borderDash: [5, 5] }),
+  ], "mph", 0);
+}
 
-  renderChart("weather", weatherChart, {
+function renderHours(key, container, labels, datasets, unit, digits) {
+  const font = tickFont();
+  renderChart(key, container, {
     type: "line",
-    data: {
-      labels,
-      datasets: [
-        lineSeries("Wind (mph)", hourly.map((row) => row.wind_speed), "#3fa1c0", "rgba(63, 161, 192, 0.12)", "wind", { type: "line" }),
-        lineSeries("Gusts (mph)", hourly.map((row) => row.wind_gust), "#f0b84f", "rgba(240, 184, 79, 0.12)", "wind", { type: "line", borderDash: [5, 5] }),
-        {
-          type: "bar",
-          label: "Rain (in)",
-          data: hourly.map((row) => row.precipitation),
-          backgroundColor: "rgba(92, 141, 220, 0.35)",
-          borderColor: "rgba(92, 141, 220, 0.7)",
-          borderWidth: 1,
-          yAxisID: "rain",
-        },
-        lineSeries("Wave height (ft)", marineValues("wave_height_ft"), "#d6504e", "rgba(214, 80, 78, 0.12)", "surf", { type: "line", spanGaps: true }),
-        lineSeries("Ocean current (mph)", marineValues("ocean_current_mph"), "#8d6fd1", "rgba(141, 111, 209, 0.12)", "surf", { type: "line", spanGaps: true }),
-        {
-          type: "scatter",
-          label: "Flag reading",
-          data: flagSeverityByHour(hourly, flags),
-          borderColor: "#e7eef6",
-          backgroundColor: "#e7eef6",
-          pointRadius: compact ? 4 : 5,
-          yAxisID: "flag",
-        },
-      ],
-    },
+    data: { labels, datasets },
     options: {
       interaction: { mode: "index", intersect: false },
       scales: {
         x: {
           grid: { display: false },
           ticks: {
-            maxRotation: 0,
-            autoSkip: !compact,
-            maxTicksLimit: compact ? 4 : 8,
-            autoSkipPadding: compact ? 20 : 8,
             font,
+            maxRotation: 0,
+            autoSkip: false,
             callback: function tickLabel(value, index) {
-              return !compact || index % 6 === 0 ? this.getLabelForValue(value) : "";
+              return index % (isCompact() ? 6 : 4) === 0 ? this.getLabelForValue(value) : "";
             },
           },
         },
-        wind: {
-          position: "left",
-          beginAtZero: true,
-          title: { display: !compact, text: "Wind" },
-          ticks: { callback: (value) => (compact ? value : `${value} mph`), font, maxTicksLimit: compact ? 6 : 8 },
-        },
-        surf: {
-          position: "right",
-          beginAtZero: true,
-          title: { display: !compact, text: "Surf" },
-          ticks: { callback: (value) => `${value}`, font, maxTicksLimit: compact ? 6 : 8 },
-          grid: { drawOnChartArea: false },
-        },
-        rain: { position: "right", beginAtZero: true, suggestedMax: 0.25, display: false },
-        flag: { position: "right", min: 0, max: 7, display: false },
+        y: { beginAtZero: true, ticks: { font, maxTicksLimit: 5 } },
       },
       plugins: {
-        legend: compactLegend(),
-        tooltip: { callbacks: { label: tooltipLabel } },
+        legend: { display: datasets.length > 1 },
+        tooltip: { callbacks: { label: ({ dataset, parsed }) => `${dataset.label}: ${formatNumber(parsed.y, digits)} ${unit}` } },
       },
     },
   });
-}
-
-function tooltipLabel(context) {
-  const value = context.parsed.y;
-  if (value == null) return null;
-
-  const { label } = context.dataset;
-  if (label === "Rain (in)") return `Rain: ${formatNumber(value, 2)} in`;
-  if (label === "Flag reading") return `Flag severity: ${value}/7`;
-  if (label.includes("Wave")) return `Wave height: ${formatNumber(value, 1)} ft`;
-  if (label.includes("current")) return `Ocean current: ${formatNumber(value, 1)} mph`;
-  return `${label}: ${formatNumber(value, 0)}`;
 }

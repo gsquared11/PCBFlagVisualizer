@@ -1,26 +1,38 @@
-import { BEACH_TIME_ZONE } from "./config.js";
+import { BEACH_TIME_ZONE, DATA_START_DATE } from "./config.js";
 import { getHistory, loadHistory } from "./api.js";
 import { groupFlagsByDate } from "./analytics.js";
-import { DateTime, formatDate } from "./dates.js";
-import { h, hideError, showError } from "./dom.js";
-import { getFlagMeta, mostSevereFlag, summarizeFlags } from "./flags.js";
+import { DateTime, formatDate, todayAtBeach } from "./dates.js";
+import { h, hideError, shortLabel, showError } from "./dom.js";
+import { flagStretches, mostSevereFlag } from "./flags.js";
 
 const grid = document.getElementById("calendar-grid");
-const title = document.querySelector(".calendar-title");
+const title = document.getElementById("calendarTitle");
+const dateInput = document.getElementById("flagDate");
+const prevButton = document.getElementById("prevMonthBtn");
+const nextButton = document.getElementById("nextMonthBtn");
 
 // Opens on the current month at the beach, whatever the visitor's own time zone.
-const beachNow = DateTime.now().setZone(BEACH_TIME_ZONE);
 const state = {
-  month: beachNow.month - 1,
-  year: beachNow.year,
+  month: beachDate(todayAtBeach()).startOf("month"),
   selectedDate: null,
   onSelect: () => {},
 };
 
+function beachDate(date) {
+  return DateTime.fromISO(date, { zone: BEACH_TIME_ZONE });
+}
+
 export function initCalendar({ onSelect }) {
   state.onSelect = onSelect;
-  document.getElementById("prevMonthBtn").addEventListener("click", () => moveMonth(-1));
-  document.getElementById("nextMonthBtn").addEventListener("click", () => moveMonth(1));
+  prevButton.addEventListener("click", () => moveMonth(-1));
+  nextButton.addEventListener("click", () => moveMonth(1));
+
+  // Typing a year passes through dates outside the record; wait for one inside it.
+  dateInput.min = DATA_START_DATE;
+  dateInput.max = todayAtBeach();
+  dateInput.addEventListener("change", () => {
+    if (dateInput.value && dateInput.checkValidity()) state.onSelect(dateInput.value);
+  });
 }
 
 export async function refreshCalendar(options) {
@@ -34,38 +46,48 @@ export async function refreshCalendar(options) {
   }
 }
 
+/** Marks the day and shows its month. */
 export function selectDate(date) {
   state.selectedDate = date;
-  renderCalendar();
+  dateInput.value = date;
+  const month = beachDate(date).startOf("month");
+  if (!month.equals(state.month)) {
+    state.month = month;
+    renderCalendar();
+    return;
+  }
+  // Redrawing would drop keyboard focus from the day just chosen.
+  grid.querySelectorAll(".calendar-day[data-date]").forEach((day) => markSelected(day));
 }
 
-export function showMonthOf(date) {
-  const day = DateTime.fromISO(date, { zone: BEACH_TIME_ZONE });
-  state.month = day.month - 1;
-  state.year = day.year;
+function markSelected(day) {
+  const selected = day.dataset.date === state.selectedDate;
+  day.classList.toggle("selected", selected);
+  day.setAttribute("aria-pressed", String(selected));
 }
 
 export function renderCalendar() {
-  const monthStart = DateTime.fromObject({ year: state.year, month: state.month + 1, day: 1 }, { zone: BEACH_TIME_ZONE });
+  const { month } = state;
   const flagsByDate = groupFlagsByDate(getHistory());
+  const today = todayAtBeach();
 
-  title.textContent = monthStart.toFormat("LLLL yyyy");
+  title.textContent = month.toFormat("LLLL yyyy");
+  dateInput.max = today;
+  prevButton.disabled = month <= beachDate(DATA_START_DATE).startOf("month");
+  nextButton.disabled = month >= beachDate(today).startOf("month");
+
   grid.replaceChildren(
     ...["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => h("div.calendar-day-header", day)),
-    ...Array.from({ length: monthStart.weekday % 7 }, () => h("div.calendar-day.empty")),
-    ...Array.from({ length: monthStart.daysInMonth }, (_, index) => {
-      const date = monthStart.set({ day: index + 1 }).toISODate();
-      return dayNode(date, index + 1, flagsByDate.get(date) || []);
+    ...Array.from({ length: month.weekday % 7 }, () => h("div.calendar-day.empty")),
+    ...Array.from({ length: month.daysInMonth }, (_, index) => {
+      const date = month.set({ day: index + 1 }).toISODate();
+      return dayNode(date, index + 1, flagsByDate.get(date) || [], date < DATA_START_DATE || date > today);
     })
   );
 }
 
 function moveMonth(delta) {
-  const next = DateTime
-    .fromObject({ year: state.year, month: state.month + 1, day: 1 }, { zone: BEACH_TIME_ZONE })
-    .plus({ months: delta });
-  state.month = next.month - 1;
-  state.year = next.year;
+  state.month = state.month.plus({ months: delta });
   renderCalendar();
 
   // Restart the slide so repeated clicks in one direction animate each time.
@@ -74,26 +96,25 @@ function moveMonth(delta) {
   grid.classList.add(delta > 0 ? "slide-next" : "slide-prev");
 }
 
-function dayNode(date, day, flags) {
-  const dominant = flags.length ? mostSevereFlag(flags) : null;
+function dayNode(date, day, readings, disabled) {
+  const stretches = flagStretches(readings);
+  const highest = readings.length ? mostSevereFlag(readings) : null;
   const button = h(
     "button.calendar-day",
     {
       type: "button",
+      disabled,
       dataset: { date },
-      "aria-label": `${formatDate(date)} ${flags.length ? summarizeFlags(flags) : "no flags recorded"}`,
+      "aria-label": `${formatDate(date)}: ${stretches.map(({ flag }) => flag.label).join(", then ") || "no flags recorded"}`,
       onclick: () => state.onSelect(date),
     },
     h("span.calendar-day-number", day),
-    dominant && h("span.calendar-day-meta", metaText(flags))
+    // A day whose flag changed shows each flag in order.
+    stretches.length > 1 && h("span.calendar-day-changes", stretches.map(({ flag }) => h(`span.flag-chip.${flag.className}`))),
+    highest && h("span.calendar-day-meta", shortLabel(highest))
   );
 
-  button.classList.toggle("selected", state.selectedDate === date);
-  if (dominant) button.classList.add("has-flags", dominant.className);
+  markSelected(button);
+  if (highest) button.classList.add("has-flags", highest.className);
   return button;
-}
-
-function metaText(flags) {
-  const labels = new Set(flags.map((flag) => getFlagMeta(flag.flag_type).label));
-  return labels.size > 1 ? `${labels.size} types` : [...labels][0].replace(" Flag", "");
 }

@@ -317,3 +317,63 @@ describe("/api/weather-data", () => {
     expect(mock.calls).toHaveLength(2); // weather and marine, once
   });
 });
+
+// The answer is cached per UTC date, so each test has its own.
+describe("/api/surf", () => {
+  it("gives each date its highest beach-hours wave, from the data start through five days ahead", async () => {
+    vi.setSystemTime(new Date("2026-01-10T18:00:00Z"));
+    const mock = mockOpenMeteo({
+      [MARINE]: (url) => {
+        const payload = openMeteoPayload(url);
+        // 1 m at 13:00 UTC, half that until 22:00, and 9 m outside beach hours.
+        payload.hourly.wave_height = (payload.hourly.time as number[]).map((time) => {
+          const hour = (time / 3600) % 24;
+          if (hour === 13) return 1;
+          return hour > 13 && hour <= 22 ? 0.5 : 9;
+        });
+        return Response.json(payload);
+      },
+    });
+    const { status: code, body, headers } = await apiJson("/api/surf");
+    expect(code).toBe(200);
+    expect(headers.get("X-Cache")).toBe("MISS");
+    expect(body.days[0]).toEqual({ date: "2025-02-28", wave_height_ft: 3.28 });
+    expect(body.days.at(-1)).toEqual({ date: "2026-01-15", wave_height_ft: 3.28 });
+    // Every date once: the settled past and the recent days meet without a gap or an overlap.
+    const count = (Date.UTC(2026, 0, 15) - Date.UTC(2025, 1, 28)) / 86_400_000 + 1;
+    expect(body.days).toHaveLength(count);
+    expect(new Set(body.days.map((day: any) => day.date)).size).toBe(count);
+    expect(mock.calls.map((url) => [url.searchParams.get("start_date"), url.searchParams.get("end_date")]).sort()).toEqual([
+      ["2025-02-28", "2026-01-07"],
+      ["2026-01-08", "2026-01-15"],
+    ]);
+
+    expect((await api("/api/surf")).headers.get("X-Cache")).toBe("HIT");
+    expect(mock.calls).toHaveLength(2);
+  });
+
+  it("leaves out days without marine data", async () => {
+    vi.setSystemTime(new Date("2026-02-10T18:00:00Z"));
+    mockOpenMeteo({
+      [MARINE]: (url) => {
+        const payload = openMeteoPayload(url);
+        payload.hourly.wave_height = (payload.hourly.time as number[]).map((time) => (time * 1000 >= Date.UTC(2026, 1, 13) ? null : 1));
+        return Response.json(payload);
+      },
+    });
+    const { body } = await apiJson("/api/surf");
+    expect(body.days.at(-1).date).toBe("2026-02-12");
+  });
+
+  it("reports a 502 when the marine API fails, and does not cache it", async () => {
+    vi.setSystemTime(new Date("2026-03-10T18:00:00Z"));
+    const failing = mockOpenMeteo({ [MARINE]: status(503) });
+    const failed = await apiJson("/api/surf");
+    expect(failed.status).toBe(502);
+    expect(failed.headers.get("Cache-Control")).toBe("no-store");
+    failing.spy.mockRestore();
+
+    mockOpenMeteo();
+    expect((await api("/api/surf")).status).toBe(200);
+  });
+});

@@ -96,6 +96,10 @@ async function verify() {
     assert.deepEqual(Object.keys(weather.body), ['from', 'to', 'source', 'summary', 'hourly_data', 'marine_data']);
     assert.equal(weather.body.hourly_data.length, 25, 'the fall-back day has 25 hours of weather');
     assert.equal(weather.body.hourly_data[0].time, '2025-11-02T05:00:00Z');
+
+    const { days } = (await getJson('/api/surf')).body;
+    assert.equal(days[0].date, '2025-02-28');
+    assert.ok(Date.parse(days.at(-1).date) > Date.now(), 'daily surf reaches past today');
   }
 
   const second = await getJson('/api/flag-history');

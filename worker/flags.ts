@@ -9,7 +9,7 @@ import { DATA_START_UTC, TimeRange, formatInstant } from "./time";
 const DEFAULT_LIMIT = 100;
 /** Larger requests are clamped; the effective limit is echoed in pagination. */
 const MAX_LIMIT = 1000;
-/** The widest range /api/readings answers. The frontend asks for one day. */
+/** The widest range /api/readings answers. */
 export const MAX_READINGS_SPAN_MS = 31 * 86_400_000;
 
 interface Reading {

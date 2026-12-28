@@ -1,108 +1,122 @@
-import { flagCounts, monthOfYearMix, monthlyHazardBuckets, recentMonthCounts, weekdayTimeBuckets } from "./analytics.js";
-import { loadHistory } from "./api.js";
-import { compactLegend, destroyChart, isCompact, lineSeries, renderChart, tickFont } from "./charts.js";
-import { DATA_START_DATE } from "./config.js";
-import { formatDate } from "./dates.js";
-import { emptyNode, hideError, showError, summaryCard } from "./dom.js";
-import { FLAGS, countForFlag, getFlagMeta, mostCommonFlag, orderedFlagsFrom, totalCount } from "./flags.js";
+import { changeTimes, monthlyFlagDays } from "./analytics.js";
+import { loadHistory, loadSurf } from "./api.js";
+import { compactLegend, destroyChart, isCompact, renderChart, stackedSeries, tickFont } from "./charts.js";
+import { DateTime } from "./dates.js";
+import { emptyNode, hideError, shortLabel, showError } from "./dom.js";
+import { FLAGS, orderedFlagsFrom } from "./flags.js";
 import { renderFollowUps } from "./follow-ups.js";
-import { formatInteger, formatNumber } from "./format.js";
-import { renderPatternHeatmap } from "./heatmap.js";
+import { sum } from "./format.js";
+import { flagsBySurf } from "./red-flag.js";
 import { renderRibbon } from "./ribbon.js";
 
-const insightGrid = document.getElementById("chartInsightGrid");
-const hazardTrendChart = document.getElementById("hazardTrendChart");
-const typicalYearChart = document.getElementById("typicalYearChart");
-const monthlyTrendChart = document.getElementById("monthlyTrendChart");
-const allTimeChart = document.getElementById("allTimeBarChart");
+const surfFlagChart = document.getElementById("surfFlagChart");
+const monthChart = document.getElementById("monthChart");
+const changeTimeChart = document.getElementById("changeTimeChart");
 
-const NO_HISTORY = "No historical flag records are available.";
-const percent = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
+const dayCount = (count) => `${count} ${count === 1 ? "day" : "days"}`;
+const axisTitle = (text) => ({ display: true, text });
 
 // Every chart works from the same history, in beach time, so month edges and
 // daylight-saving changes are handled in one place (dates.js).
 export async function refreshCharts() {
   try {
     const history = await loadHistory();
-    const recent = recentMonthCounts(history);
-    const totals = flagCounts(history);
-
     renderRibbon(history);
-    renderHazardTrend(history);
-    renderTypicalYear(history);
+    renderMonths(history);
     renderFollowUps(history);
-    renderPatternHeatmap(history);
-    renderRecentMonths(recent);
-    renderAllTime(totals);
-    renderInsights(recent, totals, history);
+    renderChangeTimes(history);
     hideError();
+    await renderSurf(history);
   } catch (error) {
     showError(`Failed to load charts: ${error.message}`);
   }
 }
 
-function renderHazardTrend(history) {
-  const compact = isCompact();
-  const font = tickFont();
-  const months = monthlyHazardBuckets(history);
-
-  if (!months.length) {
-    destroyChart("hazardTrend");
-    hazardTrendChart.replaceChildren(emptyNode(NO_HISTORY));
+async function renderSurf(history) {
+  let bands;
+  try {
+    bands = flagsBySurf(history, await loadSurf());
+  } catch (error) {
+    destroyChart("surfFlag");
+    surfFlagChart.replaceChildren(emptyNode("Surf history could not be loaded."));
     return;
   }
 
-  const points = { pointRadius: compact ? 2 : 3 };
-
-  renderChart("hazardTrend", hazardTrendChart, {
-    type: "line",
+  const font = tickFont();
+  const series = [["yellow", "yellow flag"], ["red", "red flag"], ["doubleRed", "double red flag"]];
+  renderChart("surfFlag", surfFlagChart, {
+    type: "bar",
     data: {
-      labels: months.map((month) => month.label),
-      datasets: [
-        lineSeries("Average hazard index", months.map((month) => month.averageSeverity), "#00bfff", "rgba(0, 191, 255, 0.16)", "severity", points),
-        lineSeries("High hazard share", months.map((month) => month.highHazardShare), "#d6504e", "rgba(214, 80, 78, 0.12)", "share", points),
-      ],
+      labels: bands.map(({ from, to }) => (from === 0 ? `<${to}` : to === Infinity ? `${from}+` : `${from}-${to}`)),
+      datasets: series.map(([key, flag]) =>
+        stackedSeries(shortLabel(FLAGS[flag]), bands.map((band) => (band.total ? (band[key] / band.total) * 100 : 0)), FLAGS[flag].color)),
+    },
+    options: {
+      interaction: { mode: "index", intersect: false },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { font, maxRotation: 0, autoSkip: false }, title: axisTitle("Surf height (ft)") },
+        y: { stacked: true, max: 100, ticks: { font, maxTicksLimit: 6, callback: (value) => `${value}%` }, title: axisTitle("Share of days") },
+      },
+      plugins: {
+        legend: compactLegend(),
+        tooltip: {
+          filter: ({ raw }) => raw > 0,
+          callbacks: {
+            title: ([item]) => (item ? `${item.label} ft` : ""),
+            label: ({ dataset, dataIndex, datasetIndex, raw }) =>
+              `${dataset.label}: ${Math.round(raw)}% (${dayCount(bands[dataIndex][series[datasetIndex][0]])})`,
+            footer: ([item]) => (item ? dayCount(bands[item.dataIndex].total) : ""),
+          },
+        },
+      },
+    },
+  });
+}
+
+function renderMonths(history) {
+  const months = monthlyFlagDays(history);
+  if (!months.length) {
+    destroyChart("months");
+    monthChart.replaceChildren(emptyNode("No flags are on record yet."));
+    return;
+  }
+
+  const font = tickFont();
+  const names = months.map(({ key }) => DateTime.fromISO(`${key}-01`));
+  const flags = orderedFlagsFrom(months.flatMap(({ counts }) => [...counts.keys()].map((label) => ({ flag_type: label }))));
+  renderChart("months", monthChart, {
+    type: "bar",
+    data: {
+      labels: names.map((month) => month.toFormat("LLL yyyy")),
+      datasets: flags.map((flag) => stackedSeries(shortLabel(flag), months.map(({ counts }) => counts.get(flag.label) || 0), flag.color)),
     },
     options: {
       interaction: { mode: "index", intersect: false },
       scales: {
         x: {
+          stacked: true,
           grid: { display: false },
           ticks: {
-            maxRotation: 0,
-            autoSkip: !compact,
-            maxTicksLimit: compact ? 4 : 8,
             font,
-            // Month and year on separate lines so the labels fit a half-width chart.
-            callback: function tickLabel(value, index) {
-              return !compact || index % 3 === 0 ? this.getLabelForValue(value).split(" ") : "";
+            maxRotation: 0,
+            autoSkip: false,
+            // The year goes under the first month shown and each January.
+            callback: (_, index) => {
+              const month = names[index];
+              if ((month.month - 1) % (isCompact() ? 6 : 3)) return "";
+              return month.month === 1 || index < 3 ? [month.toFormat("LLL"), month.toFormat("yyyy")] : month.toFormat("LLL");
             },
           },
         },
-        severity: {
-          position: "left",
-          min: 0,
-          max: 7,
-          title: { display: !compact, text: "Hazard index" },
-          ticks: { font, maxTicksLimit: compact ? 5 : 8 },
-        },
-        share: {
-          position: "right",
-          min: 0,
-          max: 100,
-          title: { display: !compact, text: "High hazard" },
-          ticks: { callback: (value) => `${value}%`, font, maxTicksLimit: compact ? 5 : 8 },
-          grid: { drawOnChartArea: false },
-        },
+        y: { stacked: true, max: 31, ticks: { font, stepSize: 10 }, title: axisTitle("Days") },
       },
       plugins: {
         legend: compactLegend(),
         tooltip: {
+          filter: ({ raw }) => raw > 0,
           callbacks: {
-            label: (context) => (context.dataset.yAxisID === "share"
-              ? `High hazard: ${formatNumber(context.raw, 0)}%`
-              : `Hazard index: ${formatNumber(context.raw, 2)} / 7`),
-            footer: (items) => `${months[items[0].dataIndex].count} readings`,
+            label: ({ dataset, raw }) => `${dataset.label}: ${dayCount(raw)}`,
+            footer: ([item]) => (item ? `${dayCount(sum([...months[item.dataIndex].counts.values()]))} on record` : ""),
           },
         },
       },
@@ -110,140 +124,36 @@ function renderHazardTrend(history) {
   });
 }
 
-function renderTypicalYear(history) {
-  const font = tickFont();
-  const months = monthOfYearMix(history);
-
-  if (!months.some((month) => month.total)) {
-    destroyChart("typicalYear");
-    typicalYearChart.replaceChildren(emptyNode(NO_HISTORY));
+function renderChangeTimes(history) {
+  const times = changeTimes(history);
+  const total = sum(times.map(({ changes }) => changes));
+  if (!total) {
+    destroyChart("changeTimes");
+    changeTimeChart.replaceChildren(emptyNode("Not enough flag changes are on record yet."));
     return;
   }
 
-  const flags = orderedFlagsFrom(months.flatMap((month) => [...month.counts.keys()].map((label) => ({ flag_type: label }))));
-
-  renderChart("typicalYear", typicalYearChart, {
+  const font = tickFont();
+  renderChart("changeTimes", changeTimeChart, {
     type: "bar",
     data: {
-      labels: months.map((month) => month.label),
-      datasets: flags.map((flag) => ({
-        label: flag.label,
-        data: months.map((month) => (month.total ? ((month.counts.get(flag.label) || 0) / month.total) * 100 : 0)),
-        backgroundColor: flag.color,
-        borderWidth: 0,
-        stack: "flags",
-      })),
+      labels: times.map(({ label }) => label.split(" ")),
+      datasets: [{ label: "Changes", data: times.map(({ changes }) => changes), backgroundColor: "#3fa1c0", borderRadius: 4, maxBarThickness: 48 }],
     },
     options: {
       scales: {
-        x: { stacked: true, grid: { display: false }, ticks: { font } },
-        y: {
-          stacked: true,
-          min: 0,
-          max: 100,
-          title: { display: !isCompact(), text: "Share of readings" },
-          ticks: { callback: (value) => `${value}%`, font },
-        },
-      },
-      plugins: {
-        tooltip: {
-          filter: (item) => item.raw > 0,
-          callbacks: {
-            label: (context) => {
-              const count = months[context.dataIndex].counts.get(context.dataset.label) || 0;
-              return `${context.dataset.label}: ${formatNumber(context.raw, 0)}% (${formatInteger(count)} readings)`;
-            },
-            footer: (items) => {
-              const { total, years } = months[items[0].dataIndex];
-              return `${formatInteger(total)} readings across ${years.size} ${years.size === 1 ? "year" : "years"}`;
-            },
-          },
-        },
-      },
-    },
-  });
-}
-
-function renderRecentMonths(months) {
-  const flags = orderedFlagsFrom(months.flatMap((month) => month.data || []));
-
-  renderChart("monthlyTrend", monthlyTrendChart, {
-    type: "bar",
-    data: {
-      labels: months.map((month) => month.name),
-      datasets: flags.map((flag) => ({
-        label: flag.label,
-        data: months.map((month) => countForFlag(month.data, flag.label)),
-        backgroundColor: flag.color,
-        borderWidth: 0,
-        stack: "flags",
-      })),
-    },
-    options: {
-      indexAxis: "y",
-      scales: {
-        x: { stacked: true, beginAtZero: true, title: { display: true, text: "Readings" } },
-        y: { stacked: true, grid: { display: false } },
-      },
-      plugins: {
-        tooltip: {
-          callbacks: {
-            label: (context) => {
-              const total = totalCount(months[context.dataIndex].data);
-              return `${context.dataset.label}: ${context.raw} (${percent(context.raw, total)}%)`;
-            },
-            footer: (items) => `Total readings: ${totalCount(months[items[0].dataIndex].data)}`,
-          },
-        },
-      },
-    },
-  });
-}
-
-function renderAllTime(data) {
-  const total = totalCount(data);
-  const flags = data
-    .map((item) => ({ ...getFlagMeta(item.flag_type), count: item.count }))
-    .sort((a, b) => a.severity - b.severity);
-
-  renderChart("allTime", allTimeChart, {
-    type: "bar",
-    data: {
-      labels: flags.map((flag) => flag.label),
-      datasets: [{
-        label: "Readings",
-        data: flags.map((flag) => flag.count),
-        backgroundColor: flags.map((flag) => flag.color),
-        borderWidth: 0,
-      }],
-    },
-    options: {
-      indexAxis: "y",
-      scales: {
-        x: { beginAtZero: true, title: { display: true, text: "Readings" } },
-        y: { grid: { display: false } },
+        x: { grid: { display: false }, ticks: { font, maxRotation: 0, autoSkip: false }, title: axisTitle("First reading with the new flag") },
+        y: { beginAtZero: true, ticks: { font, maxTicksLimit: 6, precision: 0 }, title: axisTitle("Changes") },
       },
       plugins: {
         legend: { display: false },
-        tooltip: { callbacks: { label: (context) => `${context.raw} readings (${percent(context.raw, total)}%)` } },
+        tooltip: {
+          callbacks: {
+            title: ([item]) => times[item.dataIndex].label,
+            label: ({ raw }) => `${raw} of ${total} changes (${Math.round((raw / total) * 100)}%)`,
+          },
+        },
       },
     },
   });
-}
-
-function renderInsights(recent, allTime, history) {
-  const latest = recent.at(-1);
-  const latestMostCommon = latest?.data?.length ? mostCommonFlag(latest.data) : null;
-  const total = totalCount(allTime);
-  const highHazard = totalCount(allTime.filter((item) => getFlagMeta(item.flag_type).severity >= FLAGS["red flag"].severity));
-  const peak = weekdayTimeBuckets(history)
-    .filter((cell) => cell.count >= 3)
-    .sort((a, b) => b.averageSeverity - a.averageSeverity || b.count - a.count)[0];
-
-  insightGrid.replaceChildren(
-    summaryCard("Latest month", latestMostCommon?.label || "No data", latest ? latest.name : "No month returned"),
-    summaryCard("Hazard share", total ? `${percent(highHazard, total)}%` : "N/A", "red, double red, or red over purple"),
-    summaryCard("Peak window", peak ? `${peak.weekdayLabel}, ${peak.bucketLabel}` : "N/A", peak ? `${formatNumber(peak.averageSeverity, 1)} average hazard` : "not enough readings"),
-    summaryCard("Total readings", formatInteger(total), `flag entries since ${formatDate(DATA_START_DATE)}`)
-  );
 }

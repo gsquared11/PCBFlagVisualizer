@@ -105,29 +105,20 @@ export function mostSevereFlag(flags) {
     .sort((a, b) => b.severity - a.severity)[0] || UNKNOWN_FLAG;
 }
 
-export function mostCommonFlag(flags) {
-  const counts = new Map();
-
-  flags.forEach((flag) => {
-    const meta = getFlagMeta(flag.flag_type);
-    const existing = counts.get(meta.label) || { ...meta, count: 0 };
-    existing.count += flag.count || 1;
-    counts.set(meta.label, existing);
+/** Consecutive readings of the same flag, in time order: { flag, from, to, readings }. */
+export function flagStretches(readings) {
+  const stretches = [];
+  readings.forEach((reading) => {
+    const flag = getFlagMeta(reading.flag_type);
+    const last = stretches.at(-1);
+    if (last?.flag.label === flag.label) {
+      last.to = reading.date_time;
+      last.readings += 1;
+    } else {
+      stretches.push({ flag, from: reading.date_time, to: reading.date_time, readings: 1 });
+    }
   });
-
-  return [...counts.values()].sort((a, b) => b.count - a.count || b.severity - a.severity)[0];
-}
-
-export function countFlagChanges(flags) {
-  return flags.reduce((changes, flag, index) => {
-    if (index === 0) return 0;
-    return normalizeFlag(flag.flag_type) === normalizeFlag(flags[index - 1].flag_type) ? changes : changes + 1;
-  }, 0);
-}
-
-export function summarizeFlags(flags) {
-  const highest = mostSevereFlag(flags);
-  return `${flags.length} readings, highest hazard ${highest.label}`;
+  return stretches;
 }
 
 export function orderedFlagsFrom(items) {
@@ -137,14 +128,4 @@ export function orderedFlagsFrom(items) {
     flags.set(flag.label, flag);
   });
   return [...flags.values()].sort((a, b) => a.severity - b.severity);
-}
-
-export function countForFlag(items = [], flagLabel) {
-  return items
-    .filter((item) => getFlagMeta(item.flag_type).label === flagLabel)
-    .reduce((total, item) => total + item.count, 0);
-}
-
-export function totalCount(items = []) {
-  return items.reduce((total, item) => total + (item.count || 0), 0);
 }
