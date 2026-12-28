@@ -1,70 +1,71 @@
 import { titleCase } from "./format.js";
 
+// `colors` has two when two flags fly on one pole, top first. Keep them in step with css/base.css.
 export const FLAGS = {
   "no flag": {
     label: "No Flag",
     className: "no-flag",
-    color: "#6f879e",
+    colors: ["#6f879e"],
     severity: 0,
-    description: "No recognized warning flag was detected. Check official beach signage before making water decisions.",
+    hazard: "Check the posted flags",
   },
   "green flag": {
     label: "Green Flag",
     className: "green-flag",
-    color: "#36a06b",
+    colors: ["#36a06b"],
     severity: 1,
-    description: "Lower hazard conditions, but currents and surf can still change. Keep normal beach caution.",
+    hazard: "Low hazard",
   },
   "yellow flag": {
     label: "Yellow Flag",
     className: "yellow-flag",
-    color: "#d6a32b",
+    colors: ["#d6a32b"],
     severity: 2,
-    description: "Moderate surf or currents are possible. Swim with caution and stay near lifeguarded areas.",
+    hazard: "Medium hazard",
   },
   "purple flag": {
     label: "Purple Flag",
     className: "purple-flag",
-    color: "#8d6fd1",
+    colors: ["#8d6fd1"],
     severity: 3,
-    description: "Dangerous marine life may be present. Watch for posted guidance and avoid contact with wildlife.",
+    hazard: "Marine life",
   },
   "yellow over purple flag": {
     label: "Yellow Over Purple Flag",
     className: "yellow-over-purple-flag",
-    color: "#b1897e",
+    colors: ["#d6a32b", "#8d6fd1"],
     severity: 4,
-    description: "Use caution for moderate surf and marine life. Keep close watch on conditions before entering the water.",
+    hazard: "Medium hazard, marine life",
   },
   "red flag": {
     label: "Red Flag",
     className: "red-flag",
-    color: "#d6504e",
+    colors: ["#d6504e"],
     severity: 5,
-    description: "High surf or strong currents make swimming dangerous. Staying out of the water is the safer call.",
+    hazard: "High hazard",
   },
   "red over purple flag": {
     label: "Red Over Purple Flag",
     className: "red-over-purple-flag",
-    color: "#b15f8f",
+    colors: ["#d6504e", "#8d6fd1"],
     severity: 6,
-    description: "High surf hazards and dangerous marine life are both possible. Avoid swimming and stay alert near the shoreline.",
+    hazard: "High hazard, marine life",
   },
   "double red flag": {
     label: "Double Red Flag",
     className: "double-red-flag",
-    color: "#a8322f",
+    colors: ["#a8322f", "#a8322f"],
     severity: 7,
-    description: "Water is closed to public use. Stay out of the Gulf and follow posted beach guidance.",
+    hazard: "Water closed",
   },
 };
 
 export const UNKNOWN_FLAG = {
   label: "Unknown",
   className: "unknown-flag",
-  color: "#6f879e",
+  colors: ["#6f879e"],
   severity: 0,
-  description: "No recognized warning flag was detected. Check official beach signage before making water decisions.",
+  hazard: "Check the posted flags",
 };
 
 export function getFlagMeta(value) {
@@ -76,19 +77,6 @@ export function getFlagMeta(value) {
 
 export function normalizeFlag(value) {
   return String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
-}
-
-export function removeFlagClasses(node) {
-  Object.values(FLAGS).forEach((flag) => node.classList.remove(flag.className));
-  node.classList.remove(UNKNOWN_FLAG.className);
-}
-
-export function severityLabel(severity) {
-  if (severity >= 7) return "Extreme";
-  if (severity >= 5) return "High";
-  if (severity >= 2) return "Medium";
-  if (severity >= 1) return "Low";
-  return "Unknown";
 }
 
 /** The warning for a reading too old to call current, or null while it still counts. */
@@ -119,6 +107,34 @@ export function flagStretches(readings) {
     }
   });
   return stretches;
+}
+
+const READING_HOLDS_MS = 4 * 60 * 60 * 1000;
+const LATE_MS = 30 * 60 * 1000;
+
+/**
+ * The flags across a day as { flag, start, end }, with 0 for midnight and 1 for the next one.
+ * A reading stands until the next, or for four hours before a gap, and never past `now`.
+ */
+export function flagBand(readings, { from, to }, now) {
+  const [first, last] = [Date.parse(from), Date.parse(to)];
+  const times = readings.map((reading) => Date.parse(reading.date_time));
+  const band = [];
+
+  readings.forEach((reading, index) => {
+    const next = times[index + 1] ?? Infinity;
+    const holds = times[index] + READING_HOLDS_MS;
+    const start = Math.max(first, times[index]);
+    const end = Math.min(next <= holds + LATE_MS ? next : holds, last, now);
+    if (end <= start) return;
+
+    const flag = getFlagMeta(reading.flag_type);
+    const before = band.at(-1);
+    if (before?.flag.label === flag.label && before.end === start) before.end = end;
+    else band.push({ flag, start, end });
+  });
+  const share = (time) => (time - first) / (last - first);
+  return band.map(({ flag, start, end }) => ({ flag, start: share(start), end: share(end) }));
 }
 
 export function orderedFlagsFrom(items) {

@@ -111,11 +111,10 @@ export function flagFollowUps(runs = []) {
 
   runs.forEach((run) => {
     if (!groups.has(run.flag.label)) {
-      groups.set(run.flag.label, { flag: run.flag, stretches: 0, completed: [], next: new Map() });
+      groups.set(run.flag.label, { flag: run.flag, completed: [], next: new Map() });
     }
 
     const group = groups.get(run.flag.label);
-    group.stretches += 1;
     if (run.hours == null) return;
 
     group.completed.push(run);
@@ -128,10 +127,8 @@ export function flagFollowUps(runs = []) {
     .sort((a, b) => a.flag.severity - b.flag.severity)
     .map((group) => ({
       flag: group.flag,
-      stretches: group.stretches,
       completed: group.completed.length,
       medianHours: median(group.completed.map((run) => run.hours)),
-      longest: group.completed.reduce((best, run) => (!best || run.hours > best.hours ? run : best), null),
       next: [...group.next.values()]
         .sort((a, b) => b.count - a.count)
         .map((item) => ({ ...item, share: item.count / group.completed.length })),

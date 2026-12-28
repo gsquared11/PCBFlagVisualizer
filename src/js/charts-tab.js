@@ -1,8 +1,8 @@
 import { changeTimes, monthlyFlagDays } from "./analytics.js";
 import { loadHistory, loadSurf } from "./api.js";
-import { compactLegend, destroyChart, isCompact, renderChart, stackedSeries, tickFont } from "./charts.js";
+import { destroyChart, flagSeries, isCompact, renderChart, tickFont } from "./charts.js";
 import { DateTime } from "./dates.js";
-import { emptyNode, hideError, shortLabel, showError } from "./dom.js";
+import { emptyNode, hideError, showError } from "./dom.js";
 import { FLAGS, orderedFlagsFrom } from "./flags.js";
 import { renderFollowUps } from "./follow-ups.js";
 import { sum } from "./format.js";
@@ -14,7 +14,6 @@ const monthChart = document.getElementById("monthChart");
 const changeTimeChart = document.getElementById("changeTimeChart");
 
 const dayCount = (count) => `${count} ${count === 1 ? "day" : "days"}`;
-const axisTitle = (text) => ({ display: true, text });
 
 // Every chart works from the same history, in beach time, so month edges and
 // daylight-saving changes are handled in one place (dates.js).
@@ -47,22 +46,21 @@ async function renderSurf(history) {
   renderChart("surfFlag", surfFlagChart, {
     type: "bar",
     data: {
-      labels: bands.map(({ from, to }) => (from === 0 ? `<${to}` : to === Infinity ? `${from}+` : `${from}-${to}`)),
+      labels: bands.map(({ from, to }) => (from === 0 ? `<${to} ft` : to === Infinity ? `${from}+ ft` : `${from}-${to}`)),
       datasets: series.map(([key, flag]) =>
-        stackedSeries(shortLabel(FLAGS[flag]), bands.map((band) => (band.total ? (band[key] / band.total) * 100 : 0)), FLAGS[flag].color)),
+        flagSeries(FLAGS[flag], bands.map((band) => (band.total ? (band[key] / band.total) * 100 : 0)))),
     },
     options: {
       interaction: { mode: "index", intersect: false },
       scales: {
-        x: { stacked: true, grid: { display: false }, ticks: { font, maxRotation: 0, autoSkip: false }, title: axisTitle("Surf height (ft)") },
-        y: { stacked: true, max: 100, ticks: { font, maxTicksLimit: 6, callback: (value) => `${value}%` }, title: axisTitle("Share of days") },
+        x: { stacked: true, grid: { display: false }, ticks: { font, maxRotation: 0, autoSkip: false } },
+        y: { stacked: true, max: 100, ticks: { font, maxTicksLimit: 6, callback: (value) => `${value}%` } },
       },
       plugins: {
-        legend: compactLegend(),
         tooltip: {
           filter: ({ raw }) => raw > 0,
           callbacks: {
-            title: ([item]) => (item ? `${item.label} ft` : ""),
+            title: ([item]) => (item ? `${item.label.replace(" ft", "")} ft` : ""),
             label: ({ dataset, dataIndex, datasetIndex, raw }) =>
               `${dataset.label}: ${Math.round(raw)}% (${dayCount(bands[dataIndex][series[datasetIndex][0]])})`,
             footer: ([item]) => (item ? dayCount(bands[item.dataIndex].total) : ""),
@@ -88,7 +86,7 @@ function renderMonths(history) {
     type: "bar",
     data: {
       labels: names.map((month) => month.toFormat("LLL yyyy")),
-      datasets: flags.map((flag) => stackedSeries(shortLabel(flag), months.map(({ counts }) => counts.get(flag.label) || 0), flag.color)),
+      datasets: flags.map((flag) => flagSeries(flag, months.map(({ counts }) => counts.get(flag.label) || 0))),
     },
     options: {
       interaction: { mode: "index", intersect: false },
@@ -108,10 +106,9 @@ function renderMonths(history) {
             },
           },
         },
-        y: { stacked: true, max: 31, ticks: { font, stepSize: 10 }, title: axisTitle("Days") },
+        y: { stacked: true, max: 31, ticks: { font, stepSize: 10 } },
       },
       plugins: {
-        legend: compactLegend(),
         tooltip: {
           filter: ({ raw }) => raw > 0,
           callbacks: {
@@ -142,11 +139,10 @@ function renderChangeTimes(history) {
     },
     options: {
       scales: {
-        x: { grid: { display: false }, ticks: { font, maxRotation: 0, autoSkip: false }, title: axisTitle("First reading with the new flag") },
-        y: { beginAtZero: true, ticks: { font, maxTicksLimit: 6, precision: 0 }, title: axisTitle("Changes") },
+        x: { grid: { display: false }, ticks: { font, maxRotation: 0, autoSkip: false } },
+        y: { beginAtZero: true, ticks: { font, maxTicksLimit: 6, precision: 0 } },
       },
       plugins: {
-        legend: { display: false },
         tooltip: {
           callbacks: {
             title: ([item]) => times[item.dataIndex].label,

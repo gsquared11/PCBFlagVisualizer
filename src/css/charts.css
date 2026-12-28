@@ -18,19 +18,12 @@
   font-size: 1.2rem;
   font-weight: 800;
 }
-.chart-panel h3 {
-  margin: 1.5rem 0 0.75rem;
-  font-size: 1.0625rem;
-  font-weight: 700;
-}
-
 .chart-panel-header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-bottom: 1rem;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
 }
 .chart-panel-header h2 { margin: 0; }
 
@@ -54,11 +47,12 @@
   cursor: not-allowed;
 }
 
+/* The key to the whole tab. Each flag also highlights its days. */
 .flag-keys {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 0 0 1.25rem;
+  margin-bottom: 1.25rem;
 }
 
 .flag-key {
@@ -170,49 +164,50 @@
   color: var(--ink);
 }
 
-/* When a flag goes up: what replaced it */
-.follow-up-bars {
+/* How long each flag flies, then the flags that replace it */
+.follow-ups {
   display: grid;
-  gap: 0.6rem;
+  flex: 1 0 auto;
+  align-content: space-evenly;
+  gap: 1rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.follow-up-row {
+.follow-up {
   display: grid;
-  grid-template-columns: minmax(0, 11.5rem) minmax(0, 1fr) 5.5rem;
+  grid-template-columns: minmax(0, 1fr) auto clamp(5.5rem, 36%, 8.5rem);
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
+.follow-up .icon { color: var(--ink-3); }
 
 .follow-up-track {
-  height: 1.25rem;
-  background: var(--surface-2);
-  border-radius: 4px;
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-right: 4.75rem;
 }
-
 .follow-up-fill {
-  display: block;
-  width: 0;
-  height: 100%;
+  flex: 0 0 auto;
+  height: 1.75rem;
   background: var(--flag-swatch);
   border-radius: 4px;
-  transition: width 0.5s ease;
 }
-
-.follow-up-value {
-  color: var(--ink-2);
+.follow-up-time {
+  margin-right: -4.75rem;
   font-variant-numeric: tabular-nums;
-  text-align: right;
   white-space: nowrap;
 }
+
+.follow-up-next { display: flex; gap: 2px; }
+.follow-up-next .flag-chip { flex: 1 1 0; height: 1.75rem; }
 
 /* Fills the panel when the one beside it is taller. Out of the flow, the canvas lets it shrink again. */
 .chart {
   position: relative;
-  flex: 1 0 340px;
+  flex: 1 0 280px;
 }
 .chart canvas {
   position: absolute;
@@ -221,17 +216,6 @@
 
 @media (min-width: 960px) {
   .chart-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-/* Panels narrow enough to need it, whether on a phone or side by side on a desktop */
-@container (max-width: 600px) {
-  .summary-grid { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 1rem 1.25rem; }
-  .summary-v { font-size: 1.2rem; }
-}
-
-@container (max-width: 430px) {
-  .follow-up-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0.3rem 0.75rem; }
-  .follow-up-track { grid-column: 1 / -1; grid-row: 2; }
 }
 
 @media (prefers-reduced-motion: reduce) {

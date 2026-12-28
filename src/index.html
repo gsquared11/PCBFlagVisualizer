@@ -12,37 +12,60 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="preload" href="./fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./css/base.css" />
-  <link rel="stylesheet" href="./css/current-flag.css" />
+  <link rel="stylesheet" href="./css/scene.css" />
   <link rel="stylesheet" href="./css/calendar.css" />
   <link rel="stylesheet" href="./css/charts.css" />
   <link rel="stylesheet" href="./css/pages.css" />
 </head>
 
 <body>
-  <!-- Main Container -->
-  <div class="container">
-    <div class="site-header">
-      <div class="brand-lockup">
-        <svg class="brand-mark" viewBox="0 0 72 72" role="img" aria-labelledby="brandMarkTitle brandMarkDesc">
-          <title id="brandMarkTitle">PCB flag logo</title>
-          <desc id="brandMarkDesc">A red beach flag above the sea.</desc>
-          <clipPath id="brandTile"><rect width="72" height="72" rx="14.4" /></clipPath>
-          <g clip-path="url(#brandTile)">
-            <path class="brand-sea" d="M0 51c6-4.5 12-4.5 18 0s12 4.5 18 0 12-4.5 18 0 12 4.5 18 0V72H0z" />
-            <path class="brand-foam" d="M2 51c5.3-4 10.7-4 16 0s12 4.5 18 0 12-4.5 18 0 10.7 4 16 0" />
-          </g>
-          <path class="brand-pole" d="M23 17v40" />
-          <circle class="brand-finial" cx="23" cy="13.5" r="3.6" />
-          <path class="brand-flag" d="M25.5 17.5c6.5-3.6 12.5 2.6 19 0s9.5-1.4 11.5-.6v19.2c-2-.8-5-2-11.5.6s-12.5-3.6-19 0z" />
-          <path class="brand-fold" d="M44.5 17.5c6.5-2.6 9.5-1.4 11.5-.6v19.2c-2-.8-5-2-11.5.6z" />
-        </svg>
-        <div class="brand-copy">
-          <p class="brand-kicker">Panama City Beach</p>
-          <h1>PCB Flag Data Visualizer.</h1>
+  <!-- Icons and flags, drawn once and reused -->
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="icon-wind" viewBox="0 0 24 24"><path d="M3 9.5h11.5a3 3 0 1 0-3-3M3 14.5h15a3 3 0 1 1-3 3" /></symbol>
+    <symbol id="icon-surf" viewBox="0 0 24 24"><path d="M2 9.5c2.5-3 5-3 7 0s5 3 7 0 4.5-3 6-1M2 16.5c2.5-3 5-3 7 0s5 3 7 0 4.5-3 6-1" /></symbol>
+    <symbol id="icon-rain" viewBox="0 0 24 24"><path d="M12 3c4 4.8 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6.2 6-11z" /></symbol>
+    <symbol id="icon-air" viewBox="0 0 24 24"><path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4.5 4.5 0 1 1-4 0zM12 9v8" /></symbol>
+    <symbol id="icon-flag" viewBox="0 0 24 24"><path class="icon-fill" d="M6 4.5c4-2.2 7 1.8 12.5 0v9.5c-5.5 1.8-8.5-2.2-12.5 0z" /><path d="M6 3v18.5" /></symbol>
+    <symbol id="icon-flags" viewBox="0 0 24 24"><path class="icon-fill" stroke="none" d="M6 3c5-2 8.5 1.8 15 0v7.6c-6.5 1.8-10-2-15 0zM6 13c5-2 8.5 1.8 15 0v7.6c-6.5 1.8-10-2-15 0z" /><path d="M5 2.5v19.5" /></symbol>
+    <symbol id="icon-date" viewBox="0 0 24 24"><path d="M4 6.5h16v13.5H4zM4 11h16M8.5 3.5v5M15.5 3.5v5" /></symbol>
+    <symbol id="icon-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" /></symbol>
+    <symbol id="icon-next" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5" /></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path class="icon-fill" d="M8 5.5v13l10.5-6.5z" /></symbol>
+    <symbol id="icon-stop" viewBox="0 0 24 24"><path class="icon-fill" d="M7 7h10v10H7z" /></symbol>
+    <symbol id="flag-one" viewBox="0 0 64 72">
+      <path class="flag-pole" d="M6 8v62" /><circle class="flag-finial" cx="6" cy="6" r="4" />
+      <path class="flag-top" d="M8.5 13c10-5.5 19 4 29 0s14.5-2.2 21-.9v32c-6.5-1.3-11-3.1-21 .9s-19-5.5-29 0z" />
+    </symbol>
+    <symbol id="flag-two" viewBox="0 0 64 72">
+      <path class="flag-pole" d="M6 8v62" /><circle class="flag-finial" cx="6" cy="6" r="4" />
+      <path class="flag-top" d="M8.5 12c10-5 19 3.6 29 0s14.5-2 21-.8v20c-6.5-1.2-11-2.8-21 .8s-19-5-29 0z" />
+      <path class="flag-bottom" d="M8.5 37c10-5 19 3.6 29 0s14.5-2 21-.8v20c-6.5-1.2-11-2.8-21 .8s-19-5-29 0z" />
+    </symbol>
+  </svg>
+
+  <!-- The beach now: the current flag, wind and surf -->
+  <header class="scene">
+    <canvas id="sceneCanvas" aria-hidden="true"></canvas>
+    <div class="scene-content">
+      <h1>PCB Flag Data Visualizer.</h1>
+
+      <div id="currentFlagCondition" class="current-flag">
+        <div id="sceneFlag" class="scene-flag" aria-hidden="true"></div>
+        <div id="sceneWords" class="current-flag-copy">
+          <div class="flag-status" role="status" aria-live="polite">
+            <span class="flag-label sr-only">Current flag</span>
+            <span class="flag-value">Loading...</span>
+            <span class="flag-desc"></span>
+            <span class="flag-time"></span>
+          </div>
+          <div id="currentConditions" class="figures" role="group" aria-label="Conditions now"></div>
         </div>
       </div>
     </div>
+  </header>
 
+  <!-- Main Container -->
+  <div class="container">
     <nav class="site-menu" aria-label="Primary sections" role="tablist">
       <button id="calendarTabBtn" class="site-menu-button active" role="tab" aria-selected="true" data-tab="calendar"
         aria-controls="calendarSection">Calendar</button>
@@ -52,70 +75,37 @@
         aria-controls="aboutSection">About</button>
     </nav>
 
-    <!-- Current Flag Display -->
-    <div class="current-flag-box">
-      <div id="currentFlagCondition" class="current-flag-condition" role="status" aria-live="polite">
-        <div id="flagpole" class="flagpole" aria-hidden="true">
-          <span class="flagpole-pole"></span>
-          <div class="flagpole-flags">
-            <span class="flagpole-flag flagpole-flag-top"></span>
-            <span class="flagpole-flag flagpole-flag-bottom"></span>
-          </div>
-        </div>
-        <div class="current-flag-copy">
-          <span class="flag-label">Current flag</span>
-          <span class="flag-value">Loading...</span>
-          <span class="flag-desc"></span>
-          <span class="flag-stats"></span>
-        </div>
-        <aside class="current-conditions-panel" aria-label="Current conditions" aria-live="off">
-          <div class="conditions-header">
-            <span>Current conditions</span>
-            <small id="currentConditionsTime">Loading...</small>
-          </div>
-          <div id="currentConditionsGrid" class="conditions-grid"></div>
-          <div id="currentMeaning" class="current-meaning"></div>
-        </aside>
-      </div>
-    </div>
+    <div id="errorContainer" class="error hidden" role="alert"></div>
 
     <!-- Content Sections -->
     <div class="tab-content-container">
       <!-- Calendar Section -->
       <div id="calendarSection" class="tab-content active" data-tab-panel="calendar">
-        <section id="outlookPanel" class="outlook hidden" aria-labelledby="outlookTitle">
-          <h2 id="outlookTitle">Chance of a red or double red flag</h2>
-          <ol id="outlookDays" class="outlook-days"></ol>
-          <p class="outlook-note">Estimated from past flags and the surf forecast. Follow the flags posted at the beach.</p>
-        </section>
-
         <div class="day-view">
           <section class="calendar-container" aria-labelledby="calendarTitle">
             <div class="calendar-header">
               <h2 id="calendarTitle" class="calendar-title"></h2>
-              <input type="date" id="flagDate" aria-label="Go to a date" />
-              <button id="prevMonthBtn" class="calendar-nav-btn" type="button" aria-label="Previous month">
-                <span class="nav-icon">←</span>
+              <label class="icon-button date-button" title="Go to a date">
+                <svg class="icon" aria-hidden="true"><use href="#icon-date" /></svg>
+                <input type="date" id="flagDate" aria-label="Go to a date" />
+              </label>
+              <button id="prevMonthBtn" class="icon-button" type="button" aria-label="Previous month">
+                <svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg>
               </button>
-              <button id="nextMonthBtn" class="calendar-nav-btn" type="button" aria-label="Next month">
-                <span class="nav-icon">→</span>
+              <button id="nextMonthBtn" class="icon-button" type="button" aria-label="Next month">
+                <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
               </button>
             </div>
             <div class="calendar-grid" id="calendar-grid" role="group" aria-label="Flags by day">
               <!-- Calendar will be populated by JavaScript -->
             </div>
+            <p id="outlookNote" class="outlook-note"></p>
           </section>
 
           <section id="dayPanel" class="day-panel" aria-labelledby="dayTitle">
             <h2 id="dayTitle"></h2>
             <div id="dayFlags" aria-live="polite"></div>
-            <div id="dayWeather" class="summary-grid"></div>
-            <div id="dayCharts" class="day-charts hidden">
-              <h3>Surf (ft)</h3>
-              <div id="daySurfChart" class="day-chart" role="img" aria-label="Hourly surf height in feet"></div>
-              <h3>Wind (mph)</h3>
-              <div id="dayWindChart" class="day-chart" role="img" aria-label="Hourly wind speed and gusts in miles per hour"></div>
-            </div>
+            <div id="dayWeather" class="day-weather"></div>
           </section>
         </div>
       </div>
@@ -124,8 +114,10 @@
       <div id="chartsSection" class="tab-content" data-tab-panel="charts">
         <section class="chart-panel">
           <div class="chart-panel-header">
-            <h2>Every day on record</h2>
-            <button id="ribbonPlayBtn" class="ghost-button" type="button">Play history</button>
+            <h2>Every day</h2>
+            <button id="ribbonPlayBtn" class="icon-button" type="button" title="Play history" aria-label="Play history" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#icon-play" /></svg>
+            </button>
           </div>
           <div id="dayRibbonLegend" class="flag-keys" role="group" aria-label="Highlight one flag"></div>
           <div id="dayRibbon" class="day-ribbon" role="img" aria-label="Every recorded day, colored by its highest flag"></div>
@@ -134,25 +126,22 @@
 
         <div class="chart-pair">
           <section class="chart-panel">
-            <h2>Flag by surf height</h2>
+            <h2>By surf height</h2>
             <div id="surfFlagChart" class="chart" role="img" aria-label="Share of days with each flag, by surf height"></div>
           </section>
 
           <section class="chart-panel">
-            <h2>Flags by month</h2>
+            <h2>By month</h2>
             <div id="monthChart" class="chart" role="img" aria-label="Days per month with each flag"></div>
           </section>
 
           <section class="chart-panel">
-            <h2>How long flags last</h2>
-            <div id="followUpPicker" class="flag-keys" role="group" aria-label="Choose a flag"></div>
-            <div id="followUpSummary" class="summary-grid" aria-live="polite"></div>
-            <h3>What replaced it</h3>
-            <ul id="followUpBars" class="follow-up-bars"></ul>
+            <h2>Duration and next flag</h2>
+            <ul id="followUps" class="follow-ups"></ul>
           </section>
 
           <section class="chart-panel">
-            <h2>When the flag changes</h2>
+            <h2>Time of change</h2>
             <div id="changeTimeChart" class="chart" role="img" aria-label="Flag changes by the time of the reading that first showed them"></div>
           </section>
         </div>
@@ -160,63 +149,67 @@
 
       <!-- About Section -->
       <div id="aboutSection" class="tab-content" data-tab-panel="about">
-        <h2>About the beach flags</h2>
-        <p>
-          Panama City Beach flies color-coded flags to show current water hazards. Only one forum
-          recorded this data before, and it was outdated and hard to use, so I created this tool.
-        </p>
-        <p>
-          Consistent data collection started 2/28/2025.
-          <a href="https://github.com/gsquared11/PCBFlagScraper" target="_blank" rel="noopener noreferrer">How the data is collected</a>.
-        </p>
-        <ul>
-          <li class="about-flag green-flag">
-            <strong>Green Flag:</strong> Low hazard, calm conditions, exercise
-            caution.
+        <h2>The flags</h2>
+        <ul class="flag-guide">
+          <li class="green-flag">
+            <svg class="flag-icon" aria-hidden="true"><use href="#flag-one" /></svg>
+            <strong>Green</strong>
+            <span>Low hazard</span>
           </li>
-          <li class="about-flag yellow-flag">
-            <strong>Yellow Flag:</strong> Medium hazard, moderate surf and
-            currents, use caution.
+          <li class="yellow-flag">
+            <svg class="flag-icon" aria-hidden="true"><use href="#flag-one" /></svg>
+            <strong>Yellow</strong>
+            <span>Medium hazard</span>
           </li>
-          <li class="about-flag red-flag">
-            <strong>Red Flag:</strong> High hazard, strong currents, dangerous
-            conditions, swimming not advised.
+          <li class="red-flag">
+            <svg class="flag-icon" aria-hidden="true"><use href="#flag-one" /></svg>
+            <strong>Red</strong>
+            <span>High hazard</span>
           </li>
-          <li class="about-flag double-red-flag">
-            <strong>Double Red Flag:</strong> Water closed to public use due to
-            extreme hazards.
+          <li class="double-red-flag">
+            <svg class="flag-icon" aria-hidden="true"><use href="#flag-two" /></svg>
+            <strong>Double red</strong>
+            <span>Water closed</span>
           </li>
-          <li class="about-flag purple-flag">
-            <strong>Purple Flag:</strong> Dangerous marine life present, usually
-            jellyfish.
+          <li class="purple-flag">
+            <svg class="flag-icon" aria-hidden="true"><use href="#flag-one" /></svg>
+            <strong>Purple</strong>
+            <span>Marine life</span>
           </li>
-          <li class="about-flag yellow-over-purple-flag">
-            <strong>Yellow Over Purple Flag:</strong> Medium surf hazard plus
-            dangerous marine life.
+          <li class="yellow-over-purple-flag">
+            <svg class="flag-icon" aria-hidden="true"><use href="#flag-two" /></svg>
+            <strong>Yellow over purple</strong>
+            <span>Medium hazard, marine life</span>
           </li>
-          <li class="about-flag red-over-purple-flag">
-            <strong>Red Over Purple Flag:</strong> High surf hazard plus
-            dangerous marine life.
+          <li class="red-over-purple-flag">
+            <svg class="flag-icon" aria-hidden="true"><use href="#flag-two" /></svg>
+            <strong>Red over purple</strong>
+            <span>High hazard, marine life</span>
           </li>
         </ul>
         <p>Always follow the flags posted at the beach.</p>
 
-        <h2>How the red flag chances work</h2>
+        <h2>Red flag chances</h2>
+        <p>Red flags follow the surf, so the surf forecast and every day on record give the chance of a red or double red flag.</p>
+        <dl class="accuracy">
+          <div><dt>right one day ahead</dt><dd>93%</dd></div>
+          <div><dt>right five days ahead</dt><dd>84%</dd></div>
+          <div><dt>right by always guessing no red</dt><dd>71%</dd></div>
+        </dl>
         <p>
-          The flag mostly follows the surf. Through December 2026, a red flag flew on 1 of 150 days with
-          waves under 1 foot, and on 33 of 34 days with waves of 4 feet or more. The chances compare the
-          surf forecast and the latest flag with every day on record.
+          Double red is harder to call. One day ahead, its chance was 50% or more on 9 of the 20 days it flew
+          and on 3 it didn’t. Tested on surf forecasts from November 2025 to December 2026.
         </p>
+
+        <h2>The data</h2>
         <p>
-          In a test on surf forecasts from November 2025 to December 2026, this called red or not red
-          correctly 93% of the time one day ahead and 84% five days ahead. Expecting no red flag every day
-          would have been right 71% of the time. Purple flags warn of marine life, which surf doesn’t predict.
+          The only other record was an outdated forum, so I built this. It has
+          <a href="https://github.com/gsquared11/PCBFlagScraper" target="_blank" rel="noopener noreferrer">checked Panama City Beach’s flag every four hours</a>
+          since February 28, 2025.
         </p>
       </div>
     </div>
 
-    <!-- Error Message Container -->
-    <div id="errorContainer" class="error hidden" role="alert"></div>
   </div>
 
   <!-- Raw Data Table -->
@@ -225,8 +218,7 @@
       <span>Raw data</span>
     </summary>
     <div id="tableContainer" class="table-container hidden">
-      <!-- Loading Indicator -->
-      <div id="loadingContainer" class="loading" role="status" aria-live="polite">Loading...</div>
+      <div id="tableStatus" class="table-status" role="status" aria-live="polite"></div>
       <table id="dataTable" role="grid">
         <thead>
           <tr id="tableHeaders"></tr>
@@ -237,19 +229,23 @@
 
     <!-- Pagination Controls -->
     <div id="paginationContainer" class="pagination hidden" role="navigation" aria-label="Table pagination">
-      <button id="prevPageBtn" disabled aria-label="Previous page">Previous</button>
+      <button id="prevPageBtn" class="icon-button" disabled aria-label="Previous page">
+        <svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg>
+      </button>
       <span id="currentPage" aria-live="polite">Page 1</span>
-      <button id="nextPageBtn" aria-label="Next page">Next</button>
+      <button id="nextPageBtn" class="icon-button" aria-label="Next page">
+        <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
+      </button>
     </div>
   </details>
 
   <!-- Footer -->
   <footer>
-    Weather and surf are <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
-    estimates, not for navigation.<br />
-    Built and maintained by
-    <a href="https://github.com/gsquared11" target="_blank" rel="noopener noreferrer">gsquared11</a>.
-    &copy; 2026
+    <span>
+      Weather and surf estimates from
+      <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, not for navigation
+    </span>
+    <span>&copy; 2026 <a href="https://github.com/gsquared11" target="_blank" rel="noopener noreferrer">gsquared11</a></span>
   </footer>
 
   <!-- Scripts -->

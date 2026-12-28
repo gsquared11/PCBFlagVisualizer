@@ -24,12 +24,20 @@ function setProps(node, props) {
   });
 }
 
-export function statNode(label, value) {
-  return h("span.flag-stat", h("span.flag-stat-k", label), h("span.flag-stat-v", value));
+/** One of the icons drawn at the top of index.html. */
+export function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", `#icon-${name}`);
+  svg.append(use);
+  return svg;
 }
 
-export function summaryCard(label, value, detail) {
-  return h("article.summary-card", h("span.summary-k", label), h("strong.summary-v", value || "N/A"), detail ? h("span.summary-d", detail) : null);
+/** An icon and a value. The label is for screen readers and shows on hover. */
+export function figure(name, label, value) {
+  return h("span.figure", { title: label }, icon(name), h("span.sr-only", `${label}: `), h("strong", value));
 }
 
 export const shortLabel = (flag) => (flag.label === "No Flag" ? flag.label : flag.label.replace(" Flag", ""));
@@ -40,7 +48,7 @@ export function flagKeyNode(flag, detail, onClick) {
     { type: "button", dataset: { flag: flag.className }, "aria-pressed": "false", onclick: onClick },
     h("span.flag-key-swatch"),
     h("span", shortLabel(flag)),
-    detail !== "" && h("span.flag-key-count", detail)
+    h("span.flag-key-count", detail)
   );
 }
 

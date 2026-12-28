@@ -1,4 +1,4 @@
-// Measures the red flag chances the page shows against what happened.
+// Measures the red and double red chances the page shows against what happened.
 //
 //   npm run backtest
 //
@@ -10,7 +10,7 @@ import * as luxon from 'luxon';
 
 globalThis.window = { luxon };
 const { withBeachTime } = await import('../src/js/dates.js');
-const { FORECAST_BIAS, FORECAST_ERROR, chainChances, isRed, nextDay, settledFlags, trainRedFlagModel } = await import('../src/js/red-flag.js');
+const { FORECAST_BIAS, FORECAST_ERROR, chainChances, nextDay, redLevel, settledFlags, trainRedFlagModel } = await import('../src/js/red-flag.js');
 
 const LEADS = [1, 2, 3, 4, 5];
 const SITE = 'https://pcb.gsquared.dev';
@@ -73,20 +73,30 @@ for (const date of dates) {
     // Trained only on days before the forecast was made.
     const before = nextDay(`${date.slice(0, 7)}-01`, 1 - lead);
     if (!models.has(before)) models.set(before, trainRedFlagModel(flags, surf, before));
-    const chance = chainChances(models.get(before), isRed(flags.get(from)), days).at(-1);
-    results[index].push({ date, chance, red: isRed(flags.get(date)), stayed: isRed(flags.get(from)) });
+    const now = redLevel(flags.get(from));
+    results[index].push({ date, now, level: redLevel(flags.get(date)), ...chainChances(models.get(before), now, days).at(-1) });
   });
 }
 
-LEADS.forEach((lead, index) => {
-  const rows = results[index];
-  console.log(`\n${lead} days ahead, ${rows.length} days from ${rows[0].date} to ${rows.at(-1).date}`);
-  console.log(`  right ${percent(mean(rows.map((row) => (row.chance >= 0.5) === row.red)))}` +
-    `, same flag as now ${percent(mean(rows.map((row) => row.stayed === row.red)))}` +
-    `, never red ${percent(mean(rows.map((row) => !row.red)))}` +
-    `, Brier score ${mean(rows.map((row) => (row.chance - Number(row.red)) ** 2)).toFixed(3)}`);
+function report(name, key, level, lead, days) {
+  const rows = days.filter((day) => day[key] !== null)
+    .map((day) => ({ chance: day[key], flew: day.level >= level, stayed: (day.now >= level) === (day.level >= level) }));
+  const said = rows.filter((row) => row.chance >= 0.5);
+  const flew = rows.filter((row) => row.flew);
+  const rate = flew.length / rows.length;
+  const brier = mean(rows.map((row) => (row.chance - Number(row.flew)) ** 2));
+
+  console.log(`\n${name}, ${lead} days ahead, ${rows.length} days from ${days[0].date} to ${days.at(-1).date}`);
+  console.log(`  right ${percent(mean(rows.map((row) => (row.chance >= 0.5) === row.flew)))}` +
+    `, same as now ${percent(mean(rows.map((row) => row.stayed)))}, never ${percent(1 - rate)}`);
+  console.log(`  gave ${said.filter((row) => row.flew).length} of ${flew.length} days 50% or more, and ${said.filter((row) => !row.flew).length} it didn't fly on`);
+  console.log(`  expected ${rows.reduce((total, row) => total + row.chance, 0).toFixed(0)} days in all` +
+    `, Brier score ${brier.toFixed(3)}, ${percent(1 - brier / (rate * (1 - rate)))} better than always giving the average`);
   for (const [low, high] of [[0, 0.05], [0.05, 0.2], [0.2, 0.4], [0.4, 0.6], [0.6, 0.8], [0.8, 0.95], [0.95, 1.01]]) {
     const band = rows.filter((row) => row.chance >= low && row.chance < high);
-    if (band.length) console.log(`  said ${percent(mean(band.map((row) => row.chance))).padStart(4)}: red on ${percent(mean(band.map((row) => row.red)))} of ${band.length} days`);
+    if (band.length) console.log(`  said ${percent(mean(band.map((row) => row.chance))).padStart(4)}: flew on ${percent(mean(band.map((row) => row.flew)))} of ${band.length} days`);
   }
-});
+}
+
+LEADS.forEach((lead, index) => report('Red or double red', 'red', 1, lead, results[index]));
+LEADS.forEach((lead, index) => report('Double red', 'doubleRed', 2, lead, results[index]));

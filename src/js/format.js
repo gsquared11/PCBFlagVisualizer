@@ -7,6 +7,15 @@ export function formatNumber(value, digits = 1) {
   return isNumber(value) ? Number(value).toFixed(digits) : "N/A";
 }
 
+export function withUnit(value, digits, unit) {
+  return isNumber(value) ? `${formatNumber(value, digits)} ${unit}` : "N/A";
+}
+
+/** Rain in inches, without the decimals on a dry day. */
+export function formatRain(inches) {
+  return withUnit(inches, inches > 0 ? 2 : 0, "in");
+}
+
 export function formatInteger(value) {
   return new Intl.NumberFormat("en-US").format(value || 0);
 }
@@ -43,6 +52,6 @@ export function median(values) {
 
 export function formatDuration(hours) {
   if (!isNumber(hours)) return "N/A";
-  if (hours < 48) return `${formatNumber(hours, 0)} hours`;
-  return `${formatNumber(hours / 24, 1)} days`;
+  const days = Number((hours / 24).toFixed(1));
+  return `${days} ${days === 1 ? "day" : "days"}`;
 }

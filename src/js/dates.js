@@ -66,23 +66,6 @@ export function formatTimeSpan(from, to) {
   return `${sameZone ? start.toFormat("h:mm a") : formatTime(from)} to ${formatTime(to)}`;
 }
 
-/**
- * Chart labels for hourly UTC instants in beach time. On a fall-back day the
- * repeated hour is labeled with its zone (1AM CDT, 1AM CST) so the two differ.
- */
-export function hourLabels(values = []) {
-  const dates = values.map(parseInstant);
-  const labels = dates.map((date) => (date.isValid ? date.toFormat("ha") : ""));
-  const repeated = new Set(labels.filter((label, index) => labels.indexOf(label) !== index));
-  return labels.map((label, index) => (repeated.has(label) ? `${label} ${timeZoneAbbr(dates[index])}` : label));
-}
-
-/** The UTC hour an instant falls in. Unique across DST changes, unlike a local hour. */
-export function hourKey(value) {
-  const date = DateTime.fromISO(String(value || ""), { zone: "utc" });
-  return date.isValid ? date.toFormat("yyyy-MM-dd'T'HH") : "";
-}
-
 export function parseHistoryDateTime(entry) {
   return entry.local || parseInstant(entry.date_time);
 }

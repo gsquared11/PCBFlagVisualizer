@@ -1,24 +1,17 @@
 import { API, BEACH_TIME_ZONE } from "./config.js";
 import { apiGet } from "./api.js";
-import { DateTime, beachDayRange, formatDate, formatDateTime, formatTime } from "./dates.js";
-import { h, statNode } from "./dom.js";
-import { getFlagMeta, outdatedNote, removeFlagClasses, severityLabel } from "./flags.js";
-import { formatNumber, isNumber } from "./format.js";
+import { DateTime, beachDayRange, formatDateTime, parseInstant, todayAtBeach } from "./dates.js";
+import { figure } from "./dom.js";
+import { getFlagMeta, outdatedNote } from "./flags.js";
+import { formatRain, isNumber, withUnit } from "./format.js";
+import { flyFlag, setWind } from "./scene.js";
 
 const card = document.getElementById("currentFlagCondition");
-const flagpole = document.getElementById("flagpole");
 const flagLabel = card.querySelector(".flag-label");
 const flagValue = card.querySelector(".flag-value");
 const flagDesc = card.querySelector(".flag-desc");
-const flagStats = card.querySelector(".flag-stats");
-const conditionsTime = document.getElementById("currentConditionsTime");
-const conditionsGrid = document.getElementById("currentConditionsGrid");
-const conditionsNote = document.getElementById("currentMeaning");
-
-// The flag is drawn as thin vertical slices so each can ride the wave a beat behind its neighbor.
-flagpole.querySelectorAll(".flagpole-flag").forEach((flag) => {
-  flag.append(...Array.from({ length: 30 }, (_, index) => h("span", { style: { "--i": index } })));
-});
+const flagTime = card.querySelector(".flag-time");
+const conditions = document.getElementById("currentConditions");
 
 const CHECK_EVERY = 15 * 60 * 1000;
 
@@ -68,7 +61,7 @@ function showFlag() {
   const warning = reading && outdatedNote(minutesOld(), freshness.stale_after_minutes);
 
   // Writing the same words again would make screen readers repeat the card.
-  const next = [reading?.date_time, reading?.flag_type, warning].join();
+  const next = [reading?.date_time, reading?.flag_type, warning, todayAtBeach()].join();
   if (next === shown) return;
   shown = next;
 
@@ -79,15 +72,19 @@ function showFlag() {
   }
 
   const flag = getFlagMeta(reading.flag_type);
-  removeFlagClasses(card);
-  card.classList.add(flag.className);
   card.classList.toggle("is-outdated", Boolean(warning));
   flagLabel.textContent = warning ? "Last recorded flag" : "Current flag";
+  flagLabel.classList.toggle("sr-only", !warning);
   flagValue.textContent = flag.label;
-  flagDesc.textContent = warning || flag.description;
-  flagStats.replaceChildren(statNode("Updated", formatDateTime(reading.date_time) || "Unknown"));
-  if (!warning) flagStats.append(statNode("Hazard", severityLabel(flag.severity)));
-  flagpole.classList.add("is-raised");
+  flagDesc.textContent = warning || flag.hazard;
+  flagTime.textContent = `Updated ${updatedAt(reading.date_time)}`;
+  flyFlag(flag.colors, Boolean(warning));
+}
+
+/** Just the time for today's readings, and the date too for older ones. */
+function updatedAt(value) {
+  const date = parseInstant(value);
+  return date.toISODate() === todayAtBeach() ? date.toFormat("h:mm a") : formatDateTime(value);
 }
 
 let conditionsAt = 0;
@@ -100,16 +97,17 @@ async function refreshCurrentConditions() {
     const weather = await apiGet(API.weatherData, beachDayRange(today));
     const current = nearestTimedRow(weather.hourly_data || [], now);
     const marine = nearestTimedRow(weather.marine_data || [], now);
-    const rain = weather.summary?.precipitation_sum;
 
-    conditionsTime.textContent = current?.time ? `Near ${formatTime(current.time)}` : formatDate(today);
-    showConditions(current?.wind_speed, current?.wind_gust, marine?.wave_height_ft, rain);
-    conditionsNote.replaceChildren();
-    setFlagWind(current?.wind_speed);
+    conditions.replaceChildren(
+      figure("wind", "Wind", withUnit(current?.wind_speed, 0, "mph")),
+      figure("surf", "Surf", withUnit(marine?.wave_height_ft, 1, "ft")),
+      figure("rain", "Rain today", formatRain(weather.summary?.precipitation_sum))
+    );
+    if (isNumber(current?.wind_speed)) setWind(current.wind_speed);
     conditionsAt = Date.now();
   } catch (error) {
     // One failed request doesn't blank figures from the last hour.
-    if (Date.now() - conditionsAt > 60 * 60 * 1000) showConditionsUnavailable();
+    if (Date.now() - conditionsAt > 60 * 60 * 1000) conditions.textContent = "Weather and surf could not be loaded.";
   }
 }
 
@@ -118,29 +116,4 @@ function nearestTimedRow(rows, target) {
     .map((row) => ({ row, time: DateTime.fromISO(row.time, { zone: "utc" }) }))
     .filter((entry) => entry.time.isValid)
     .sort((a, b) => Math.abs(a.time.diff(target).as("minutes")) - Math.abs(b.time.diff(target).as("minutes")))[0]?.row;
-}
-
-function showConditions(wind, gusts, surf, rain) {
-  const metric = (label, value, digits, unit) =>
-    h("div.condition-metric", h("span", label), h("strong", value == null ? "N/A" : `${formatNumber(value, digits)} ${unit}`));
-
-  conditionsGrid.replaceChildren(
-    metric("Wind", wind, 0, "mph"),
-    metric("Gusts", gusts, 0, "mph"),
-    metric("Surf", surf, 1, "ft"),
-    metric("Rain", rain, 2, "in")
-  );
-}
-
-function showConditionsUnavailable() {
-  conditionsTime.textContent = "Unavailable";
-  showConditions();
-  conditionsNote.textContent = "Weather and surf data could not be loaded.";
-}
-
-// Windier conditions make the flag wave faster and wider.
-function setFlagWind(mph) {
-  const wind = isNumber(mph) ? Math.min(mph, 30) : 8;
-  flagpole.style.setProperty("--wave-duration", `${(3.4 - wind * 0.07).toFixed(2)}s`);
-  flagpole.style.setProperty("--wave-scale", (0.6 + wind / 25).toFixed(2));
 }
