@@ -67,58 +67,37 @@ test('chart hours of a 25-hour day have distinct keys and labels', () => {
   assert.deepEqual(dates.hourLabels(hourly(spring.from, 23).map((row) => row.time)).slice(0, 3), ['12AM', '1AM', '3AM']);
 });
 
-test('the flag series is plain numbers or null, whatever the first hour holds', () => {
-  const day = dates.beachDayRange('2025-01-15');
-  const rows = hourly(day.from, 24);
-  const readings = [
-    { date_time: '2025-01-15T06:00:00Z', flag_type: 'Red Flag' },
-    { date_time: '2025-01-15T09:58:00Z', flag_type: 'Yellow Flag' },
-  ];
-
-  const series = analytics.flagSeverityByHour(rows, readings);
-  assert.equal(series.length, 24);
-  assert.ok(series.every((value) => value === null || typeof value === 'number'));
-  assert.equal(series[0], 5);
-  assert.equal(series[3], 2);
-  assert.equal(series.filter((value) => value !== null).length, 2);
-
-  // An empty first hour must not drop the later markers.
-  const later = analytics.flagSeverityByHour(rows, readings.slice(1));
-  assert.equal(later[0], null);
-  assert.equal(later[3], 2);
-});
-
-test('month counts follow beach-time months', () => {
+test('days count toward the beach month they fall in, by their most serious flag', () => {
   const history = dates.withBeachTime([
+    { date_time: '2025-09-01T03:00:00Z', flag_type: 'Yellow Flag' }, // Aug 31, 10 PM CDT
     { date_time: '2025-09-01T04:00:00Z', flag_type: 'Red Flag' }, // Aug 31, 11 PM CDT
     { date_time: '2025-09-01T05:00:00Z', flag_type: 'Yellow Flag' }, // Sep 1, midnight CDT
-    { date_time: '2025-10-15T17:00:00Z', flag_type: 'Yellow Flag' },
-    { date_time: '2025-10-16T17:00:00Z', flag_type: 'Green Flag' },
-    { date_time: '2025-12-01T03:00:00Z', flag_type: 'Green Flag' }, // Nov 30, 9 PM CST
-    { date_time: '2025-12-01T06:00:00Z', flag_type: 'Red Flag' }, // Dec 1, midnight CST
+    { date_time: '2025-09-02T17:00:00Z', flag_type: 'Yellow Flag' },
+    { date_time: '2025-12-01T03:00:00Z', flag_type: 'Double Red Flag' }, // Nov 30, 9 PM CST
   ]);
-  const now = DateTime.fromISO('2025-12-15T12:00:00', { zone: 'America/Chicago' });
-
-  assert.deepEqual(analytics.recentMonthCounts(history, now), [
-    { name: 'September 2025', data: [{ flag_type: 'Yellow Flag', count: 1 }] },
-    { name: 'October 2025', data: [{ flag_type: 'Green Flag', count: 1 }, { flag_type: 'Yellow Flag', count: 1 }] },
-    { name: 'November 2025', data: [{ flag_type: 'Green Flag', count: 1 }] },
+  assert.deepEqual(analytics.monthlyFlagDays(history).map(({ key, counts }) => [key, Object.fromEntries(counts)]), [
+    ['2025-08', { 'Red Flag': 1 }],
+    ['2025-09', { 'Yellow Flag': 2 }],
+    ['2025-11', { 'Double Red Flag': 1 }],
   ]);
-
-  // Early on the 1st in UTC is still the previous month at the beach.
-  const januaryNow = DateTime.fromISO('2026-01-01T03:00:00Z', { zone: 'utc' });
-  assert.equal(analytics.recentMonthCounts(history, januaryNow)[2].name, 'November 2025');
 });
 
-test('all-time counts start at the data start and rank by count, then name', () => {
+test('a flag change counts at the same reading in summer and winter, and never across a gap', () => {
   const history = dates.withBeachTime([
-    { date_time: '2025-02-28T05:59:59Z', flag_type: 'Red Flag' }, // Feb 27 at the beach
-    { date_time: '2025-02-28T06:00:00Z', flag_type: 'Yellow Flag' },
-    { date_time: '2025-03-01T06:00:00Z', flag_type: 'Green Flag' },
-    { date_time: '2025-03-02T06:00:00Z', flag_type: 'Yellow Flag' },
+    { date_time: '2025-07-01T12:00:00Z', flag_type: 'Yellow Flag' },
+    { date_time: '2025-07-01T16:00:00Z', flag_type: 'Red Flag' }, // 11 AM CDT
+    { date_time: '2025-12-01T12:00:00Z', flag_type: 'Yellow Flag' }, // after a gap
+    { date_time: '2025-12-01T16:00:00Z', flag_type: 'Red Flag' }, // 10 AM CST
+    { date_time: '2025-12-01T20:00:00Z', flag_type: 'Yellow Flag' }, // 2 PM CST
   ]);
-  assert.deepEqual(analytics.flagCounts(history), [
-    { flag_type: 'Yellow Flag', count: 2 },
-    { flag_type: 'Green Flag', count: 1 },
+  assert.deepEqual(analytics.changeTimes(history).filter(({ changes }) => changes), [
+    { label: '10-11 AM', changes: 2 },
+    { label: '2-3 PM', changes: 1 },
   ]);
+});
+
+test('a span of readings names the zone once unless it changes', () => {
+  assert.equal(dates.formatTimeSpan('2025-07-01T07:00:00Z', '2025-07-01T07:00:00Z'), '2:00 AM CDT');
+  assert.equal(dates.formatTimeSpan('2025-07-01T07:00:00Z', '2025-07-01T15:00:00Z'), '2:00 AM to 10:00 AM CDT');
+  assert.equal(dates.formatTimeSpan('2025-11-02T05:00:00Z', '2025-11-02T16:00:00Z'), '12:00 AM CDT to 10:00 AM CST');
 });

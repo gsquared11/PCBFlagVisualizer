@@ -2,7 +2,7 @@
 
 ## Service record
 
-The [viewer](README.md) presents recorded beach flags and weather estimates. It owns [database migrations](migrations/). The [scraper](https://github.com/gsquared11/PCBFlagScraper) supplies readings every four hours. Preserve the beach safety notice and distinguish missing readings from recorded flags.
+The [viewer](README.md) presents recorded beach flags, weather estimates and the chance of a red flag. It owns [database migrations](migrations/). The [scraper](https://github.com/gsquared11/PCBFlagScraper) supplies readings every four hours. Preserve the beach safety notice and distinguish missing readings and estimates from recorded flags.
 
 ## Development checks
 

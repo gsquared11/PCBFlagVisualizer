@@ -1,17 +1,91 @@
 /* ============================================================
-   Calendar
+   Chance of a red flag on the days ahead
    ============================================================ */
+.outlook h2 { margin: 0 0 1.1rem; font-size: 1.2rem; font-weight: 800; }
+
+.outlook-days {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.outlook-days .no-data { grid-column: 1 / -1; padding: 0; }
+
+.outlook-day {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.outlook-date { font-weight: 700; }
+.outlook-surf { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.outlook-chance {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.outlook-track {
+  height: 6px;
+  margin: 0.25rem 0 0.35rem;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.outlook-fill {
+  display: block;
+  height: 100%;
+  background: var(--f-red);
+  border-radius: 3px;
+}
+
+.outlook-note {
+  margin: 1.1rem 0 0;
+  color: var(--ink-2);
+}
+.outlook-days:has(.no-data) + .outlook-note { display: none; }
+
+/* ============================================================
+   Calendar, with the chosen day beside it
+   ============================================================ */
+.day-view {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+}
+.day-view > * { min-width: 0; margin: 0; }
+
+/* As in app.js */
+@media (min-width: 1040px) {
+  .day-view { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+}
+
 .calendar-header {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin-bottom: 0.35rem;
+  margin-bottom: 1.1rem;
 }
 
 .calendar-title {
-  order: -1;
-  margin-right: auto;
+  margin: 0 auto 0 0;
   font-size: 1.5rem;
+}
+
+.calendar-header input[type="date"] {
+  width: 10rem;
+  height: 44px;
+  padding: 0 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
 }
 
 .calendar-nav-btn {
@@ -25,17 +99,17 @@
   border-radius: var(--radius);
   color: var(--ink);
 }
-.calendar-nav-btn:hover {
+.calendar-nav-btn:disabled {
+  box-shadow: none;
+  color: var(--ink-3);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.calendar-nav-btn:hover:not(:disabled) {
   background: var(--surface-2);
   border-color: var(--ink-3);
 }
 .nav-icon { font-size: 1.2rem; line-height: 1; }
-
-.calendar-description {
-  max-width: 75ch;
-  margin: 0 0 1.1rem;
-  color: var(--ink-2);
-}
 
 .calendar-grid {
   display: grid;
@@ -61,12 +135,11 @@
 }
 
 .calendar-day {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  display: grid;
+  grid-template: auto 1fr / auto 1fr;
   min-width: 0;
   height: 88px;
-  padding: 0.5rem 0.6rem;
+  padding: 0.5rem;
   background: var(--surface-2);
   background-origin: border-box;
   border: 1px solid var(--line);
@@ -76,7 +149,8 @@
   transition: filter var(--transition), border-color var(--transition);
 }
 
-.calendar-day:hover { border-color: var(--ink-3); }
+.calendar-day:disabled { background: none; color: var(--ink-3); cursor: default; }
+.calendar-day:hover:not(:disabled) { border-color: var(--ink-3); }
 .calendar-day.has-flags:hover { filter: brightness(1.07); }
 
 /* Flag days are blocks, shaded as the portfolio's are. */
@@ -97,11 +171,13 @@
 .calendar-day.yellow-flag     { background: var(--f-yellow); }
 .calendar-day.no-flag,
 .calendar-day.unknown-flag    { background: var(--f-none); }
+/* Purple starts under the number, so the whole label is on it */
+.calendar-day { --purple-from: 36%; }
 .calendar-day.red-over-purple-flag {
-  background-image: linear-gradient(180deg, var(--f-red) 0 50%, var(--f-purple) 50%);
+  background-image: linear-gradient(180deg, var(--f-red) 0 var(--purple-from), var(--f-purple) var(--purple-from));
 }
 .calendar-day.yellow-over-purple-flag {
-  background-image: linear-gradient(180deg, var(--f-yellow) 0 50%, var(--f-purple) 50%);
+  background-image: linear-gradient(180deg, var(--f-yellow) 0 var(--purple-from), var(--f-purple) var(--purple-from));
 }
 .calendar-day.yellow-over-purple-flag .calendar-day-number { color: var(--on-flag-light); }
 
@@ -112,13 +188,33 @@
 }
 
 .calendar-day-meta {
-  margin-top: auto;
-  font-size: 0.9375rem;
+  grid-column: 1 / -1;
+  align-self: end;
+  font-size: 0.875rem;
   font-weight: 700;
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.15;
+}
+
+/* Each flag of a day that changed, first to last */
+.calendar-day-changes {
+  display: flex;
+  justify-self: end;
+  align-self: start;
+  gap: 1px;
+  padding: 2px;
+  background: var(--bg);
+  border-radius: 4px;
+}
+.flag-chip {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--flag-swatch);
+}
+.calendar-day-changes .flag-chip {
+  width: 9px;
+  height: 10px;
 }
 
 .calendar-day.selected {
@@ -133,99 +229,35 @@
 }
 
 /* ============================================================
-   Day lookup
+   The chosen day
    ============================================================ */
-.date-picker-container { scroll-margin-top: 4.5rem; }
-.date-picker-container h2 { margin: 0 0 0.35rem; }
-
-.date-picker-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  max-width: 32rem;
-  margin: 1.1rem 0 0;
+.day-panel {
+  scroll-margin-top: 4.5rem;
+  container-type: inline-size;
 }
-
-.date-picker-container input[type="date"] {
-  flex: 1;
-  min-width: 200px;
-  height: 48px;
-  padding: 0 0.85rem;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  color: var(--ink);
-  font: inherit;
-}
-
-.date-picker-controls button,
-.pagination button {
-  min-height: 44px;
-  padding: 0 18px;
-  background: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  color: var(--on-accent);
-  font-weight: 700;
-  white-space: nowrap;
-}
-.date-picker-controls button:hover,
-.pagination button:hover:not(:disabled) {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
-}
-
-.flags-by-day-container { margin-top: 1.5rem; }
-.flags-by-day-container:empty { display: none; }
+.day-panel h2 { margin: 0.45rem 0 1.1rem; }
+.day-panel h3 { margin: 0 0 0.5rem; font-size: 1.0625rem; font-weight: 700; }
 
 .flags-list {
-  max-height: 360px;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
   border-top: 1px solid var(--line);
 }
 
 .flag-entry {
-  --fc: var(--f-none);
-  --flag-swatch: var(--fc);
-  position: relative;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 1rem;
-  padding: 0.7rem 0.25rem 0.7rem 2.4rem;
+  gap: 0 0.75rem;
+  padding: 0.7rem 0;
   border-bottom: 1px solid var(--line);
 }
-.flag-entry::before {
-  content: "";
-  position: absolute;
-  left: 0.25rem;
-  top: 50%;
-  width: 22px;
-  height: 16px;
-  border-radius: 2px;
-  transform: translateY(-50%);
-  background: var(--flag-swatch);
-}
-
-.flag-entry[data-flag-type="Red Over Purple Flag"] {
-  --flag-swatch: linear-gradient(180deg, var(--f-red) 0 50%, var(--f-purple) 50%);
-}
-.flag-entry[data-flag-type="Yellow Over Purple Flag"] {
-  --flag-swatch: linear-gradient(180deg, var(--f-yellow) 0 50%, var(--f-purple) 50%);
-}
-.flag-entry[data-flag-type="Double Red Flag"] {
-  --flag-swatch: linear-gradient(180deg, var(--f-double-red) 0 43%, transparent 43% 57%, var(--f-double-red) 57%);
-}
-
 .flag-entry strong { font-weight: 700; }
-.flag-entry em {
+.flag-entry-time {
+  grid-column: 2;
   color: var(--ink-2);
-  font-style: normal;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .no-data {
@@ -233,36 +265,41 @@
   color: var(--ink-2);
 }
 
-/* Weather for the selected day continues the same panel */
-.weather-chart-container {
-  margin-top: 2rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--line);
-}
-.weather-chart-container h3 { margin: 0 0 0.5rem; }
+.day-panel .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; }
 
-.chart-instructions {
-  max-width: 75ch;
-  margin: 0 0 1rem;
-  color: var(--ink-2);
+.day-chart {
+  position: relative;
+  height: 150px;
 }
-
-.weather-chart { height: 420px; }
+.day-chart + h3 { margin-top: 1.25rem; }
 
 @media (max-width: 640px) {
-  .calendar-title { font-size: 1.35rem; }
+  .outlook-days { grid-template-columns: 1fr; gap: 0.6rem; }
+  .outlook-day {
+    display: grid;
+    grid-template-columns: 5.6rem 3.1rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .outlook-surf { white-space: nowrap; }
+  .outlook-chance { font-size: 1.2rem; }
+  .outlook-track { margin: 0; }
+
+  .calendar-header { flex-wrap: wrap; }
+  .calendar-header input[type="date"] { order: 1; flex: 1 0 100%; width: auto; }
+  .calendar-title { flex: 1 1 0; font-size: 1.35rem; }
   .calendar-grid { gap: 4px; }
   .calendar-day-header { padding: 0 0 0.2rem; text-align: center; }
   .calendar-day {
+    --purple-from: 50%;
     height: auto;
     aspect-ratio: 1 / 1;
     padding: 0.2rem;
-    align-items: center;
-    justify-content: center;
+    place-content: center;
+    place-items: center;
+    grid-template: auto / auto;
   }
   /* Too narrow for a label; the color and the day list carry it */
-  .calendar-day-meta { display: none; }
-
-  .date-picker-controls { flex-direction: column; align-items: stretch; }
-  .date-picker-container input[type="date"] { flex: none; }
+  .calendar-day-meta,
+  .calendar-day-changes { display: none; }
 }

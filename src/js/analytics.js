@@ -1,6 +1,6 @@
-import { BEACH_TIME_ZONE, DATA_START_DATE, TIME_BUCKETS, WEEKDAYS } from "./config.js";
-import { DateTime, hourKey, parseHistoryDateTime, isOnOrAfterDataStart } from "./dates.js";
-import { FLAGS, getFlagMeta, mostSevereFlag } from "./flags.js";
+import { BEACH_TIME_ZONE, DATA_START_DATE } from "./config.js";
+import { DateTime, parseHistoryDateTime, isOnOrAfterDataStart } from "./dates.js";
+import { getFlagMeta, mostSevereFlag } from "./flags.js";
 import { median } from "./format.js";
 
 export function groupFlagsByDate(flags) {
@@ -12,70 +12,29 @@ export function groupFlagsByDate(flags) {
   return groups;
 }
 
-export function monthlyHazardBuckets(history = []) {
-  const buckets = new Map();
-
-  normalizedFlagEntries(history).forEach((entry) => {
-    const key = entry.date.toFormat("yyyy-MM");
-    if (!buckets.has(key)) {
-      buckets.set(key, {
-        key,
-        label: entry.date.toFormat("LLL yyyy"),
-        count: 0,
-        severityTotal: 0,
-        highHazardCount: 0,
-      });
-    }
-
-    const bucket = buckets.get(key);
-    bucket.count += 1;
-    bucket.severityTotal += entry.flag.severity;
-    if (entry.flag.severity >= FLAGS["red flag"].severity) bucket.highHazardCount += 1;
+// Days per beach month by the most serious flag recorded that day, oldest first.
+export function monthlyFlagDays(history = []) {
+  const months = new Map();
+  groupFlagsByDate(history).forEach((flags, date) => {
+    const key = date.slice(0, 7);
+    if (!months.has(key)) months.set(key, { key, counts: new Map() });
+    const { counts } = months.get(key);
+    const { label } = mostSevereFlag(flags);
+    counts.set(label, (counts.get(label) || 0) + 1);
   });
-
-  return [...buckets.values()]
-    .sort((a, b) => a.key.localeCompare(b.key))
-    .map((bucket) => ({
-      ...bucket,
-      averageSeverity: bucket.count ? bucket.severityTotal / bucket.count : 0,
-      highHazardShare: bucket.count ? (bucket.highHazardCount / bucket.count) * 100 : 0,
-    }));
+  return [...months.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
 
-export function weekdayTimeBuckets(history = []) {
-  const buckets = new Map();
+// The scraper reads at the same UTC hours all year, so each reading lands an hour later in summer.
+const READING_TIMES = ["2-3 AM", "6-7 AM", "10-11 AM", "2-3 PM", "6-7 PM", "10-11 PM"];
 
-  WEEKDAYS.forEach((weekday) => {
-    TIME_BUCKETS.forEach((bucket) => {
-      const key = `${weekday.index}-${bucket.start}`;
-      buckets.set(key, {
-        key,
-        weekday: weekday.index,
-        bucket: bucket.start,
-        weekdayLabel: weekday.label,
-        bucketLabel: bucket.label,
-        count: 0,
-        severityTotal: 0,
-        entries: [],
-      });
-    });
+// How many flag changes first showed up at each of the day's six readings.
+export function changeTimes(history = []) {
+  const times = READING_TIMES.map((label) => ({ label, changes: 0 }));
+  flagRuns(history).forEach((run) => {
+    if (run.end) times[Math.floor(run.end.hour / 4)].changes += 1;
   });
-
-  normalizedFlagEntries(history).forEach((entry) => {
-    const weekday = entry.date.weekday % 7;
-    const bucketStart = Math.floor(entry.date.hour / 4) * 4;
-    const bucket = buckets.get(`${weekday}-${bucketStart}`);
-    if (!bucket) return;
-
-    bucket.count += 1;
-    bucket.severityTotal += entry.flag.severity;
-    bucket.entries.push({ flag_type: entry.flag.label });
-  });
-
-  return [...buckets.values()].map((bucket) => ({
-    ...bucket,
-    averageSeverity: bucket.count ? bucket.severityTotal / bucket.count : 0,
-  }));
+  return times;
 }
 
 // One entry per day from the data start to today, placed on a Sunday-first week grid
@@ -179,61 +138,6 @@ export function flagFollowUps(runs = []) {
     }));
 }
 
-export function monthOfYearMix(history = []) {
-  const months = Array.from({ length: 12 }, (_, index) => ({
-    label: DateTime.fromObject({ year: 2024, month: index + 1, day: 1 }).toFormat("LLL"),
-    total: 0,
-    years: new Set(),
-    counts: new Map(),
-  }));
-
-  normalizedFlagEntries(history).forEach((entry) => {
-    const bucket = months[entry.date.month - 1];
-    bucket.total += 1;
-    bucket.years.add(entry.date.year);
-    bucket.counts.set(entry.flag.label, (bucket.counts.get(entry.flag.label) || 0) + 1);
-  });
-
-  return months;
-}
-
-const byCountThenName = (a, b) => b.count - a.count || a.flag_type.localeCompare(b.flag_type);
-
-function countByFlag(entries) {
-  const counts = new Map();
-  entries.forEach((entry) => counts.set(entry.raw.flag_type, (counts.get(entry.raw.flag_type) || 0) + 1));
-  return [...counts].map(([flag_type, count]) => ({ flag_type, count })).sort(byCountThenName);
-}
-
-// Readings per flag since the data start, most frequent first.
-export function flagCounts(history = []) {
-  return countByFlag(normalizedFlagEntries(history));
-}
-
-// Readings per flag in each of the three whole beach-time months before the
-// current one, oldest first. A reading at 00:00 UTC on the 1st is still the
-// previous evening at the beach, so it counts toward the previous month.
-export function recentMonthCounts(history = [], now = DateTime.now()) {
-  const thisMonth = now.setZone(BEACH_TIME_ZONE).startOf("month");
-  const entries = normalizedFlagEntries(history);
-  return [3, 2, 1].map((back) => {
-    const start = thisMonth.minus({ months: back });
-    const end = start.plus({ months: 1 });
-    return {
-      name: start.setLocale("en-US").toFormat("LLLL yyyy"),
-      data: countByFlag(entries.filter((entry) => entry.date >= start && entry.date < end)),
-    };
-  });
-}
-
-// Flag severity for each hourly weather row, or null when no reading falls in
-// that hour. Plain numbers rather than {x, y} points: Chart.js picks its parser
-// from the first entry, so points mixed with nulls are either dropped or throw.
-export function flagSeverityByHour(hourly = [], readings = []) {
-  const severity = new Map(readings.map((reading) => [hourKey(reading.date_time), getFlagMeta(reading.flag_type).severity]));
-  return hourly.map((row) => severity.get(hourKey(row.time)) ?? null);
-}
-
 function normalizedFlagEntries(history = []) {
   return history
     .map((entry) => {
@@ -242,7 +146,6 @@ function normalizedFlagEntries(history = []) {
       return {
         date,
         flag: getFlagMeta(entry.flag_type),
-        raw: entry,
       };
     })
     .filter(Boolean);

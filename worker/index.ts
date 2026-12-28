@@ -16,8 +16,8 @@ import { FlagsDb, LatestReading, dataVersion, latestReading } from "./db";
 import { MAX_READINGS_SPAN_MS, flagHistory, parseTableData, readings, tableData } from "./flags";
 import { HttpError, errorResponse, json } from "./http";
 import { Row, SNAPSHOT_TTL_SECONDS, loadSnapshot } from "./snapshot";
-import { formatInstant, parseRange, parseStoredUtc } from "./time";
-import { parseWeatherRange, weatherData, weatherSource } from "./weather";
+import { DATA_START_UTC, formatInstant, parseRange, parseStoredUtc } from "./time";
+import { SurfDay, WeatherOptions, dailySurf, parseWeatherRange, weatherData, weatherSource } from "./weather";
 
 /** Edge cache lifetime for D1-backed responses; see SNAPSHOT_TTL_SECONDS. */
 const DATA_EDGE_TTL = SNAPSHOT_TTL_SECONDS;
@@ -26,6 +26,13 @@ const DATA_BROWSER_TTL = 60;
 const FORECAST_EDGE_TTL = 600;
 const ARCHIVE_EDGE_TTL = 86_400;
 const WEATHER_BROWSER_TTL = 300;
+
+const DAY_MS = 86_400_000;
+const SURF_EDGE_TTL = 3600;
+/** Surf up to this many days ago is settled, so it is fetched once a day; later days are fetched hourly. */
+const SURF_SETTLED_DAYS = 2;
+/** Days of surf forecast after today. */
+const SURF_DAYS_AHEAD = 5;
 
 /** The scraper runs every four hours; allow one late run before calling data stale. */
 const EXPECTED_INTERVAL_MINUTES = 240;
@@ -131,22 +138,17 @@ async function serveFreshness(env: Env, now: number) {
   );
 }
 
-async function serveWeather(request: Request, env: Env, ctx: ExecutionContext, now: number) {
-  const url = new URL(request.url);
-  const range = parseWeatherRange(url.searchParams, now);
-  const source = weatherSource(range, now);
-  const key = cacheKey(url, { from: formatInstant(range.from), to: formatInstant(range.to), source });
-  const ttl = source === "forecast" ? FORECAST_EDGE_TTL : ARCHIVE_EDGE_TTL;
-  const { body, hit } = await cachedJson(key, ttl, ctx, () =>
-    weatherData(range, {
-      now,
-      fetch: (input, init) => fetch(input, init),
-      timeoutMs: Number(env.WEATHER_TIMEOUT_MS ?? 6000),
-      attempts: Number(env.WEATHER_ATTEMPTS ?? 2),
-      backoffMs: Number(env.WEATHER_BACKOFF_MS ?? 250),
-    }),
-  );
+function weatherOptions(env: Env, now: number): WeatherOptions {
+  return {
+    now,
+    fetch: (input, init) => fetch(input, init),
+    timeoutMs: Number(env.WEATHER_TIMEOUT_MS ?? 6000),
+    attempts: Number(env.WEATHER_ATTEMPTS ?? 2),
+    backoffMs: Number(env.WEATHER_BACKOFF_MS ?? 250),
+  };
+}
 
+function weatherResponse({ body, hit }: { body: string; hit: boolean }): Response {
   return new Response(body, {
     headers: {
       "Content-Type": "application/json",
@@ -156,11 +158,40 @@ async function serveWeather(request: Request, env: Env, ctx: ExecutionContext, n
   });
 }
 
+async function serveWeather(request: Request, env: Env, ctx: ExecutionContext, now: number) {
+  const url = new URL(request.url);
+  const range = parseWeatherRange(url.searchParams, now);
+  const source = weatherSource(range, now);
+  const key = cacheKey(url, { from: formatInstant(range.from), to: formatInstant(range.to), source });
+  const ttl = source === "forecast" ? FORECAST_EDGE_TTL : ARCHIVE_EDGE_TTL;
+  return weatherResponse(await cachedJson(key, ttl, ctx, () => weatherData(range, weatherOptions(env, now))));
+}
+
+/** Daily surf from the data start through the days ahead. */
+async function serveSurf(request: Request, env: Env, ctx: ExecutionContext, now: number) {
+  const url = new URL(request.url);
+  const options = weatherOptions(env, now);
+  const today = now - (now % DAY_MS);
+  const start = parseStoredUtc(DATA_START_UTC);
+  const settled = today - SURF_SETTLED_DAYS * DAY_MS;
+
+  const answer = await cachedJson(cacheKey(url, { today: formatInstant(today) }), SURF_EDGE_TTL, ctx, async () => {
+    const [past, recent] = await Promise.all([
+      cachedJson(cacheKey(url, { before: formatInstant(settled) }), ARCHIVE_EDGE_TTL, ctx, () =>
+        dailySurf({ from: start - (start % DAY_MS), to: settled }, options),
+      ),
+      dailySurf({ from: settled, to: today + (SURF_DAYS_AHEAD + 1) * DAY_MS }, options),
+    ]);
+    return { days: [...(JSON.parse(past.body) as SurfDay[]), ...recent] };
+  });
+  return weatherResponse(answer);
+}
+
 async function handleApi(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const { pathname } = new URL(request.url);
   const now = Date.now();
   const dataRoute = DATA_ROUTES[pathname];
-  const known = dataRoute || pathname === "/api/weather-data" || pathname === "/api/freshness";
+  const known = dataRoute || ["/api/weather-data", "/api/surf", "/api/freshness"].includes(pathname);
 
   if (!known) return errorResponse(404, "Not found");
   if (request.method !== "GET") {
@@ -172,6 +203,7 @@ async function handleApi(request: Request, env: Env, ctx: ExecutionContext): Pro
   try {
     if (dataRoute) return await serveData(dataRoute, request, env, ctx, now);
     if (pathname === "/api/freshness") return await serveFreshness(env, now);
+    if (pathname === "/api/surf") return await serveSurf(request, env, ctx, now);
     return await serveWeather(request, env, ctx, now);
   } catch (error) {
     if (error instanceof HttpError) return errorResponse(error.status, error.message);

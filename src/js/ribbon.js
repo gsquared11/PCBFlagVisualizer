@@ -1,6 +1,5 @@
 import { yearRibbons } from "./analytics.js";
-import { BEACH_TIME_ZONE } from "./config.js";
-import { DateTime, formatDate, todayAtBeach } from "./dates.js";
+import { formatDate, formatDay, todayAtBeach } from "./dates.js";
 import { emptyNode, flagKeyNode, h } from "./dom.js";
 import { getFlagMeta, orderedFlagsFrom } from "./flags.js";
 import { formatInteger, sum } from "./format.js";
@@ -94,7 +93,7 @@ function showDetail(date) {
   }
 
   detail.replaceChildren(...[
-    h("strong", DateTime.fromISO(day.date, { zone: BEACH_TIME_ZONE }).toFormat("ccc, LLL d, yyyy")),
+    h("strong", formatDay(day.date)),
     h("span", dayText(day)),
     day.dominant && state.selectedDate === day.date &&
       h("button.ghost-button", { type: "button", onclick: () => state.onOpen(day.date) }, "Open this day"),

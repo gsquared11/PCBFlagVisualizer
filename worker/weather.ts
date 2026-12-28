@@ -1,4 +1,5 @@
 // /api/weather-data: Open-Meteo weather and marine context for a UTC range.
+// /api/surf: one wave height a day, since the data start and for the days ahead.
 //
 // The frontend asks for the UTC range of one US Central day (23, 24 or 25
 // hours). Open-Meteo is asked for GMT Unix timestamps covering the UTC dates
@@ -26,6 +27,14 @@ const FORECAST_HORIZON_MS = 16 * DAY_MS;
 /** The archive starts in 1940. */
 const EARLIEST_MS = Date.UTC(1940, 0, 1);
 
+/**
+ * UTC hours that count toward a day's surf: 8 AM to 5 PM at the beach in summer
+ * and 7 AM to 4 PM in winter. They cover the hours when flags change, and stay
+ * inside one UTC date all year, so that date is also the beach's.
+ */
+const SURF_FIRST_HOUR = 13;
+const SURF_LAST_HOUR = 22;
+
 const HOURLY_WEATHER = [
   "temperature_2m",
   "apparent_temperature",
@@ -46,7 +55,7 @@ const HOURLY_MARINE = [
   "sea_surface_temperature",
 ];
 
-interface WeatherOptions {
+export interface WeatherOptions {
   /** Per-attempt timeout. */
   timeoutMs: number;
   /** Attempts per upstream request, including the first. */
@@ -266,4 +275,26 @@ export async function weatherData(range: TimeRange, options: WeatherOptions) {
     hourly_data: hourly,
     marine_data: buildHourlyMarine(marine, range),
   };
+}
+
+export interface SurfDay {
+  date: string;
+  wave_height_ft: number;
+}
+
+/** The highest wave during each day's beach hours. Days without marine data are left out. */
+export async function dailySurf(range: TimeRange, options: WeatherOptions): Promise<SurfDay[]> {
+  const { hourly } = await openMeteoJson(openMeteoUrl(MARINE_URL, range, { hourly: "wave_height" }), options);
+  const highest = new Map<number, number>();
+
+  (hourly?.time ?? []).forEach((value, index) => {
+    const ms = Number(value) * 1000;
+    const hour = (ms % DAY_MS) / 3_600_000;
+    const height = metersToFeet(listValue(hourly, "wave_height", index));
+    if (height === null || !(hour >= SURF_FIRST_HOUR && hour <= SURF_LAST_HOUR)) return;
+    const day = ms - (ms % DAY_MS);
+    highest.set(day, Math.max(height, highest.get(day) ?? 0));
+  });
+
+  return [...highest].map(([day, height]) => ({ date: utcDate(day), wave_height_ft: Math.round(height * 100) / 100 }));
 }

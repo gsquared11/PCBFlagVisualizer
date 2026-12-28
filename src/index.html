@@ -39,7 +39,6 @@
         <div class="brand-copy">
           <p class="brand-kicker">Panama City Beach</p>
           <h1>PCB Flag Data Visualizer.</h1>
-          <p class="site-subtitle">Beach flags recorded every four hours, with weather and surf estimates</p>
         </div>
       </div>
     </div>
@@ -84,131 +83,79 @@
     <div class="tab-content-container">
       <!-- Calendar Section -->
       <div id="calendarSection" class="tab-content active" data-tab-panel="calendar">
-        <!-- Monthly Calendar -->
-        <div class="calendar-container">
-          <div class="calendar-inner">
+        <section id="outlookPanel" class="outlook hidden" aria-labelledby="outlookTitle">
+          <h2 id="outlookTitle">Chance of a red or double red flag</h2>
+          <ol id="outlookDays" class="outlook-days"></ol>
+          <p class="outlook-note">Estimated from past flags and the surf forecast. Follow the flags posted at the beach.</p>
+        </section>
+
+        <div class="day-view">
+          <section class="calendar-container" aria-labelledby="calendarTitle">
             <div class="calendar-header">
-              <button id="prevMonthBtn" class="calendar-nav-btn" aria-label="Previous month">
+              <h2 id="calendarTitle" class="calendar-title"></h2>
+              <input type="date" id="flagDate" aria-label="Go to a date" />
+              <button id="prevMonthBtn" class="calendar-nav-btn" type="button" aria-label="Previous month">
                 <span class="nav-icon">←</span>
               </button>
-              <h3 class="calendar-title">This month’s flags</h3>
-              <button id="nextMonthBtn" class="calendar-nav-btn" aria-label="Next month">
+              <button id="nextMonthBtn" class="calendar-nav-btn" type="button" aria-label="Next month">
                 <span class="nav-icon">→</span>
               </button>
             </div>
-            <p class="calendar-description">Select a date for its flags and weather.</p>
-            <div class="calendar-grid" id="calendar-grid" role="grid" aria-label="Monthly flag calendar">
+            <div class="calendar-grid" id="calendar-grid" role="group" aria-label="Flags by day">
               <!-- Calendar will be populated by JavaScript -->
             </div>
-          </div>
-        </div>
+          </section>
 
-        <!-- Date Picker Calendar -->
-        <div class="calendar-container date-picker-container">
-          <h2>Flags and weather on a specific date</h2>
-          <p class="calendar-description">Records before 2/28/2025 are incomplete. Weather from
-            <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.
-          </p>
-          <div class="date-picker-controls">
-            <input type="date" id="flagDate" placeholder="mm/dd/yyyy" aria-label="Select date to view flags" />
-            <button id="loadFlagsByDayBtn" aria-label="Show flags for selected date">Show data</button>
-          </div>
-          <div id="datepickerError" class="error hidden" role="alert"></div>
-          <div id="daySummaryContainer" class="summary-grid" aria-live="polite"></div>
-          <div id="flagsByDayContainer" class="flags-by-day-container" role="region"
-            aria-label="Flags for selected date"></div>
-
-          <!-- Weather Chart Container -->
-          <div id="weatherChartContainer" class="weather-chart-container hidden">
-            <h3>Weather and surf context</h3>
-            <div id="weatherSummary" class="summary-grid"></div>
-            <p class="chart-instructions">Marine values are model estimates, not for navigation.</p>
-            <div id="weatherChart" class="weather-chart" role="img" aria-label="Weather conditions chart"></div>
-          </div>
+          <section id="dayPanel" class="day-panel" aria-labelledby="dayTitle">
+            <h2 id="dayTitle"></h2>
+            <div id="dayFlags" aria-live="polite"></div>
+            <div id="dayWeather" class="summary-grid"></div>
+            <div id="dayCharts" class="day-charts hidden">
+              <h3>Surf (ft)</h3>
+              <div id="daySurfChart" class="day-chart" role="img" aria-label="Hourly surf height in feet"></div>
+              <h3>Wind (mph)</h3>
+              <div id="dayWindChart" class="day-chart" role="img" aria-label="Hourly wind speed and gusts in miles per hour"></div>
+            </div>
+          </section>
         </div>
       </div>
 
       <!-- Charts Section -->
       <div id="chartsSection" class="tab-content" data-tab-panel="charts">
-        <section class="chart-section">
-          <h2>At a glance</h2>
-          <div id="chartInsightGrid" class="summary-grid"></div>
-
-          <div class="chart-panel">
-            <div class="chart-panel-header">
-              <h3>Every day on record</h3>
-              <button id="ribbonPlayBtn" class="ghost-button" type="button">Play history</button>
-            </div>
-            <p class="chart-instructions">One square per day, colored by its highest flag.</p>
-            <div id="dayRibbonLegend" class="flag-keys" role="group" aria-label="Highlight one flag"></div>
-            <div id="dayRibbon" class="day-ribbon" role="img" aria-label="Every recorded day, colored by its highest flag"></div>
-            <p id="dayRibbonDetail" class="ribbon-detail" aria-live="polite"></p>
+        <section class="chart-panel">
+          <div class="chart-panel-header">
+            <h2>Every day on record</h2>
+            <button id="ribbonPlayBtn" class="ghost-button" type="button">Play history</button>
           </div>
+          <div id="dayRibbonLegend" class="flag-keys" role="group" aria-label="Highlight one flag"></div>
+          <div id="dayRibbon" class="day-ribbon" role="img" aria-label="Every recorded day, colored by its highest flag"></div>
+          <p id="dayRibbonDetail" class="ribbon-detail" aria-live="polite"></p>
         </section>
 
-        <section class="chart-section">
-          <h2>Through the year</h2>
-          <div class="chart-pair">
-            <div class="chart-panel">
-              <div class="chart-panel-header">
-                <h3>A typical year</h3>
-              </div>
-              <p class="chart-instructions">Flag mix by calendar month, all years combined.</p>
-              <div id="typicalYearChart" class="chart chart-wide" role="img" aria-label="Share of flag readings by calendar month"></div>
-            </div>
+        <div class="chart-pair">
+          <section class="chart-panel">
+            <h2>Flag by surf height</h2>
+            <div id="surfFlagChart" class="chart" role="img" aria-label="Share of days with each flag, by surf height"></div>
+          </section>
 
-            <div class="chart-panel">
-              <div class="chart-panel-header">
-                <h3>Monthly hazard index</h3>
-              </div>
-              <div id="hazardTrendChart" class="chart chart-wide" role="img" aria-label="Monthly hazard index and high hazard share"></div>
-            </div>
-          </div>
-        </section>
+          <section class="chart-panel">
+            <h2>Flags by month</h2>
+            <div id="monthChart" class="chart" role="img" aria-label="Days per month with each flag"></div>
+          </section>
 
-        <section class="chart-section">
-          <h2>Day to day</h2>
-          <div class="chart-pair">
-            <div class="chart-panel">
-              <div class="chart-panel-header">
-                <h3>When a flag goes up</h3>
-              </div>
-              <p class="chart-instructions">How long it stays up and what replaces it.</p>
-              <div id="followUpPicker" class="flag-keys" role="group" aria-label="Choose a flag"></div>
-              <div id="followUpSummary" class="summary-grid" aria-live="polite"></div>
-              <h4>What replaced it</h4>
-              <ul id="followUpBars" class="follow-up-bars"></ul>
-            </div>
+          <section class="chart-panel">
+            <h2>How long flags last</h2>
+            <div id="followUpPicker" class="flag-keys" role="group" aria-label="Choose a flag"></div>
+            <div id="followUpSummary" class="summary-grid" aria-live="polite"></div>
+            <h3>What replaced it</h3>
+            <ul id="followUpBars" class="follow-up-bars"></ul>
+          </section>
 
-            <div class="chart-panel">
-              <div class="chart-panel-header">
-                <h3>Weekday and time pattern</h3>
-              </div>
-              <p class="chart-instructions">Average hazard, 0 to 7, by day and time.</p>
-              <div id="patternHeatmap" class="pattern-heatmap" aria-label="Weekday and time hazard heatmap"></div>
-              <div id="patternDetail" class="pattern-detail" aria-live="polite"></div>
-            </div>
-          </div>
-        </section>
-
-        <section class="chart-section">
-          <h2>Flag counts</h2>
-          <div class="chart-pair">
-            <div class="chart-panel">
-              <div class="chart-panel-header">
-                <h3>Last 3 months</h3>
-              </div>
-              <div id="monthlyTrendChart" class="chart chart-wide" role="img" aria-label="Stacked monthly flag comparison"></div>
-            </div>
-
-            <div class="chart-panel">
-              <div class="chart-panel-header">
-                <h3>Since Feb 28, 2025</h3>
-              </div>
-              <div id="allTimeBarChart" class="chart chart-wide" role="img" aria-label="Flag distribution since February 28, 2025"></div>
-            </div>
-          </div>
-        </section>
+          <section class="chart-panel">
+            <h2>When the flag changes</h2>
+            <div id="changeTimeChart" class="chart" role="img" aria-label="Flag changes by the time of the reading that first showed them"></div>
+          </section>
+        </div>
       </div>
 
       <!-- About Section -->
@@ -253,6 +200,18 @@
           </li>
         </ul>
         <p>Always follow the flags posted at the beach.</p>
+
+        <h2>How the red flag chances work</h2>
+        <p>
+          The flag mostly follows the surf. Through December 2026, a red flag flew on 1 of 150 days with
+          waves under 1 foot, and on 33 of 34 days with waves of 4 feet or more. The chances compare the
+          surf forecast and the latest flag with every day on record.
+        </p>
+        <p>
+          In a test on surf forecasts from November 2025 to December 2026, this called red or not red
+          correctly 93% of the time one day ahead and 84% five days ahead. Expecting no red flag every day
+          would have been right 71% of the time. Purple flags warn of marine life, which surf doesn’t predict.
+        </p>
       </div>
     </div>
 
@@ -264,7 +223,6 @@
   <details id="rawDataDetails" class="raw-data-section">
     <summary>
       <span>Raw data</span>
-      <small>Latest database rows</small>
     </summary>
     <div id="tableContainer" class="table-container hidden">
       <!-- Loading Indicator -->
@@ -287,6 +245,8 @@
 
   <!-- Footer -->
   <footer>
+    Weather and surf are <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
+    estimates, not for navigation.<br />
     Built and maintained by
     <a href="https://github.com/gsquared11" target="_blank" rel="noopener noreferrer">gsquared11</a>.
     &copy; 2026

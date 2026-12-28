@@ -28,3 +28,18 @@ export async function loadHistory(options) {
   history = withBeachTime(await apiGet(API.flagHistory, {}, options));
   return history;
 }
+
+const SURF_MAX_AGE = 60 * 60 * 1000;
+let surf = null;
+let surfAt = 0;
+
+/** Daily surf since the data start and for the days ahead. The forecast and the charts share one copy for an hour. */
+export function loadSurf() {
+  if (!surf || Date.now() - surfAt > SURF_MAX_AGE) {
+    surfAt = Date.now();
+    const request = apiGet(API.surf).then(({ days }) => days);
+    request.catch(() => { if (surf === request) surf = null; });
+    surf = request;
+  }
+  return surf;
+}

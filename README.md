@@ -1,14 +1,20 @@
 # Panama City Beach Flag Viewer
 
-Panama City Beach, Florida, flies colored flags to warn swimmers about surf, currents and marine life. [Open the flag viewer](https://pcb.gsquared.dev) to see the latest recorded flag, wind and surf. Pick a day on the calendar to see how the flag changed, or open **Charts** to compare months.
+Panama City Beach, Florida, flies colored flags to warn swimmers about surf, currents and marine life. [Open the flag viewer](https://pcb.gsquared.dev) to see the latest recorded flag, wind and surf, and the chance of a red flag over the next five days. Pick a day on the calendar to see how the flag changed, or open **Charts** to see how flags follow the surf.
 
-![The viewer shows the latest flag and weather above a calendar colored by the flag recorded each day.](docs/screenshot.webp)
+![The viewer shows the latest flag and weather, the chance of a red flag on each of the next five days, and a calendar colored by the flag recorded each day.](docs/screenshot.webp)
 
 ## How to read the calendar
 
-Each day takes the color of the most serious flag recorded that day. If a square says **2 types**, select it to see both flags and when each was recorded. All times are local to Panama City Beach.
+Each day takes the color of the most serious flag recorded that day. If the flag changed, small swatches in the corner show each flag in order. Select a day to see when each was recorded. All times are local to Panama City Beach.
 
 The [scraper](https://github.com/gsquared11/PCBFlagScraper) checks the flag every four hours. Changes between checks can be missed. If the latest reading is more than five hours old, the page says so. The calendar and charts start on February 28, 2025, and gaps stay blank. [Open-Meteo](https://open-meteo.com/) provides the weather and surf estimates.
+
+## How the chances work
+
+The flag mostly follows the surf. The viewer compares the surf forecast and the latest flag with every day on record to estimate the chance of a red or double red flag. Tested on surf forecasts from November 2025 to December 2026, it called red or not red correctly 93% of the time one day ahead and 84% five days ahead. Expecting no red flag every day would have been right 71% of the time. Run `npm run backtest` to repeat the test.
+
+The chances don’t cover purple flags, which warn of marine life.
 
 > This is an independent project. For current conditions, follow posted flags and lifeguards at the beach.
 

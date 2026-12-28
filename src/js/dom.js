@@ -29,15 +29,17 @@ export function statNode(label, value) {
 }
 
 export function summaryCard(label, value, detail) {
-  return h("article.summary-card", h("span.summary-k", label), h("strong.summary-v", value || "N/A"), h("span.summary-d", detail || ""));
+  return h("article.summary-card", h("span.summary-k", label), h("strong.summary-v", value || "N/A"), detail ? h("span.summary-d", detail) : null);
 }
+
+export const shortLabel = (flag) => (flag.label === "No Flag" ? flag.label : flag.label.replace(" Flag", ""));
 
 export function flagKeyNode(flag, detail, onClick) {
   return h(
     `button.flag-key.${flag.className}`,
     { type: "button", dataset: { flag: flag.className }, "aria-pressed": "false", onclick: onClick },
     h("span.flag-key-swatch"),
-    h("span", flag.label === "No Flag" ? "No flag" : flag.label.replace(" Flag", "")),
+    h("span", shortLabel(flag)),
     detail !== "" && h("span.flag-key-count", detail)
   );
 }
