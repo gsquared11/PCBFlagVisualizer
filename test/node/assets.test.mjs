@@ -21,7 +21,6 @@ test('every built page, stylesheet and script is minified', async () => {
   }
 });
 
-// The privacy page (https://gsquared.dev/privacy/) counts on this.
 test('the built files load nothing from other websites', async () => {
   const files = (await readdir('dist-cloudflare', { recursive: true })).filter((file) => /\.(html|css)$/.test(file));
   for (const file of files) {
