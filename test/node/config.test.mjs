@@ -1,4 +1,4 @@
-// wrangler.jsonc must keep these properties, or a deploy could change production.
+// wrangler.jsonc must keep these properties, so local runs match production and migrations reach its database.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -12,11 +12,6 @@ test('Terraform owns the domain: no routes and no workers.dev or preview URLs', 
     assert.equal(target.workers_dev, false);
     assert.equal(target.preview_urls, false);
   }
-});
-
-test('the Worker deploys minified, with private source maps', () => {
-  assert.equal(config.minify, true);
-  assert.equal(config.upload_source_maps, true);
 });
 
 test('FLAGS binds the Terraform-created production database', () => {

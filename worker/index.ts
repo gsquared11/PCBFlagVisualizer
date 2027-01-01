@@ -215,7 +215,8 @@ async function handleApi(request: Request, env: Env, ctx: ExecutionContext): Pro
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     const { pathname } = new URL(request.url);
-    if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    // Static assets are served first, so only unknown addresses get here.
+    if (!pathname.startsWith("/api/")) return new Response(null, { status: 404 });
 
     const response = await handleApi(request, env, ctx);
     response.headers.set("X-Robots-Tag", "noindex");

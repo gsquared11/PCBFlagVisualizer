@@ -1,8 +1,8 @@
 // openapi.json is the API's contract. These tests call the Worker for every
-// documented operation and fail when a route, method, parameter, header or
+// documented API operation and fail when a route, method, parameter, header or
 // response shape disagrees with the document. test/node/openapi.test.mjs
 // checks the other direction: every route and parameter in the source is
-// documented.
+// documented. The page is a static file, which scripts/check-worker.mjs opens.
 
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import spec from "../openapi.json";
@@ -18,6 +18,8 @@ const operations = Object.entries(spec.paths).flatMap(([path, item]) =>
     operation: (item as Record<string, any>)[method],
   })),
 );
+
+const apiOperations = operations.filter(({ path }) => path.startsWith("/api/"));
 
 /** The query string built from each required or exemplified parameter's example. */
 function exampleQuery(operation: Record<string, any>): string {
@@ -62,7 +64,7 @@ describe("openapi.json", () => {
     }
   });
 
-  it.each(operations)("$method $path answers as documented", async ({ path, method, operation }) => {
+  it.each(apiOperations)("$method $path answers as documented", async ({ path, method, operation }) => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
       Response.json(openMeteo(new URL(input instanceof Request ? input.url : String(input)))),
     );
@@ -82,7 +84,7 @@ describe("openapi.json", () => {
     expect(validate(spec, media.schema, body)).toEqual([]);
   });
 
-  it.each(operations.filter(({ path }) => path.startsWith("/api/")))(
+  it.each(apiOperations)(
     "$path rejects other methods as documented",
     async ({ path, operation }) => {
       const documented = deref(spec, operation.responses["405"]);

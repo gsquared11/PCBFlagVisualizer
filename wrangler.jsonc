@@ -1,15 +1,13 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  // Production, served only at https://pcb.gsquared.dev. Terraform in the
-  // private infrastructure repository provisions the database and attaches that
-  // custom domain. This file creates neither.
+  // Local runs, tests and database migrations. Production releases take their
+  // settings from the private infrastructure repository, so a new binding has
+  // to be added there too. Terraform there provisions the database and attaches
+  // https://pcb.gsquared.dev. This file creates neither.
   "name": "gsquared-pcb",
   "main": "worker/index.ts",
-  // Deploy the Worker bundle minified, with its source maps so errors in
-  // Workers logs point at the source. Cloudflare keeps the maps private.
   "minify": true,
-  "upload_source_maps": true,
-  "compatibility_date": "2026-12-01",
+  "compatibility_date": "2026-12-16",
   // Production is served only on its custom domain, where the Cache API works.
   "workers_dev": false,
   "preview_urls": false,
@@ -18,8 +16,7 @@
     "watch_dir": "src"
   },
   "assets": {
-    "directory": "./dist-cloudflare",
-    "binding": "ASSETS",
+    "directory": "./dist",
     "run_worker_first": ["/api/*"]
   },
   "observability": {

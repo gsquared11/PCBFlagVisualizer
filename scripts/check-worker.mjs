@@ -45,6 +45,8 @@ async function verify() {
   // What is served, locally or deployed, is the minified build.
   const page = await (await get('/')).text();
   assert.match(page, /PCB Flag Data Visualizer/);
+  assert.match(page, /src="?\.\/app\.js/);
+  assert.match(await (await get('/js/config.js')).text(), /flagHistory:\s*"\/api\/flag-history"/);
   assert.ok(isMinified('index.html', page), '/ is not minified');
   for (const path of ['/js/api.js', '/css/base.css']) {
     assert.ok(isMinified(path, await (await get(path)).text()), `${path} is not minified`);

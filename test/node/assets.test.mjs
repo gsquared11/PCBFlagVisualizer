@@ -1,4 +1,4 @@
-// Everything deployed is minified. npm test builds dist-cloudflare first, so
+// Everything deployed is minified. npm test builds dist first, so
 // this fails if the build stops minifying.
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
@@ -10,21 +10,21 @@ import { isMinified } from '../../scripts/minified.mjs';
 const libraries = ['lib/chart.min.js', 'lib/luxon.min.js'];
 
 test('every built page, stylesheet and script is minified', async () => {
-  const files = (await readdir('dist-cloudflare', { recursive: true })).filter((file) => /\.(html|css|js)$/.test(file));
+  const files = (await readdir('dist', { recursive: true })).filter((file) => /\.(html|css|js)$/.test(file));
   const expected = (await readdir('src', { recursive: true })).filter((file) => /\.(html|css|js)$/.test(file));
   assert.ok(expected.includes('index.html'), 'missing source entry point');
   assert.deepEqual(files.sort(), [...expected, ...libraries].sort(), 'build must include every source page, stylesheet and script');
   for (const file of expected) {
-    const [built, source] = await Promise.all([readFile(join('dist-cloudflare', file), 'utf8'), readFile(join('src', file), 'utf8')]);
+    const [built, source] = await Promise.all([readFile(join('dist', file), 'utf8'), readFile(join('src', file), 'utf8')]);
     assert.ok(built.length < source.length, `${file} is not smaller than its source`);
     assert.ok(isMinified(file, built), `${file} keeps comments or indented markup`);
   }
 });
 
 test('the built files load nothing from other websites', async () => {
-  const files = (await readdir('dist-cloudflare', { recursive: true })).filter((file) => /\.(html|css)$/.test(file));
+  const files = (await readdir('dist', { recursive: true })).filter((file) => /\.(html|css)$/.test(file));
   for (const file of files) {
-    const text = await readFile(join('dist-cloudflare', file), 'utf8');
+    const text = await readFile(join('dist', file), 'utf8');
     assert.doesNotMatch(text, /\bsrc=["']?(https?:)?\/\/|<link\b[^>]*(https?:)?\/\/|url\(["']?(https?:)?\/\/|@import/i, file);
   }
 });
