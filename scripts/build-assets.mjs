@@ -1,12 +1,12 @@
 // Copies the frontend into the Workers assets directory, minified: every
 // JavaScript module and stylesheet with esbuild, the page with
-// html-minifier-terser. Paths and imports stay the same. Outfit's font files
+// @swc/html. Paths and imports stay the same. Outfit's font files
 // come from @fontsource-variable/outfit, as on gsquared.dev. Chart.js and Luxon
 // come from their packages as they are, with their licenses.
 import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { transform } from 'esbuild';
-import { minify } from 'html-minifier-terser';
+import { minify } from '@swc/html';
 
 const output = 'dist';
 
@@ -28,14 +28,16 @@ for (const name of await readdir(output, { recursive: true })) {
   const source = await readFile(path, 'utf8');
   const minified =
     type === '.html'
-      ? await minify(source, {
+      ? (await minify(source, {
           collapseBooleanAttributes: true,
-          collapseWhitespace: true,
-          conservativeCollapse: true,
-          minifyCSS: true,
-          minifyJS: true,
+          collapseWhitespaces: 'conservative',
+          minifyCss: true,
+          minifyJs: true,
+          quotes: true,
           removeComments: true,
-        })
+          sortSpaceSeparatedAttributeValues: false,
+          tagOmission: false,
+        })).code
       : (await transform(source, { loader: type.slice(1), format: type === '.js' ? 'esm' : undefined, minify: true, legalComments: 'none' })).code;
   await writeFile(path, minified);
 }
