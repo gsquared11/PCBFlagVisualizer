@@ -10,4 +10,4 @@ Follow [AGENTS.md](AGENTS.md), the [local setup](README.md#run-it-on-your-comput
 
 ## Release and recovery
 
-Merging to `main` deploys the viewer after its checks pass. Then verify the [live viewer](https://pcb.gsquared.dev), [freshness](https://pcb.gsquared.dev/api/freshness) and affected routes. Revert code through a reviewed PR. Handle schema and data recovery separately. Keep operational access and recovery details private.
+Merging to `main` builds and tests a release. The owner then approves it. After it’s live, verify the [live viewer](https://pcb.gsquared.dev), [freshness](https://pcb.gsquared.dev/api/freshness) and affected routes. Revert code through a reviewed PR and release that. Handle schema and data recovery separately. Keep operational access and recovery details private.

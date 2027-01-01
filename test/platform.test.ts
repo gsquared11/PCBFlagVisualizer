@@ -129,15 +129,10 @@ describe("routing", () => {
     }
   });
 
-  it("serves the frontend from static assets", async () => {
-    const response = await env.ASSETS.fetch("https://pcb.example.test/");
-    expect(response.status).toBe(200);
-    const html = await response.text();
-    expect(html).toContain("PCB Flag Data Visualizer");
-    expect(html).toContain('src="./app.js"');
-    const api = await env.ASSETS.fetch("https://pcb.example.test/js/config.js");
-    // The assets are minified, so match the route however it is spaced.
-    expect(await api.text()).toMatch(/flagHistory:\s*"\/api\/flag-history"/);
+  it("returns an empty 404 for addresses without a file", async () => {
+    const response = await api("/no-such-page");
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe("");
   });
 
   it("returns a 500 without internals when D1 fails", async () => {

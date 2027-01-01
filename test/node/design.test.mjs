@@ -12,7 +12,7 @@ test('type is Outfit, served from this site', async () => {
   assert.match(css, /--font-main: "Outfit Variable",/);
   assert.match(css, /font: 500 [^;]+ var\(--font-main\);/);
   assert.doesNotMatch(page, /fonts\.(googleapis|gstatic)\.com/);
-  assert.deepEqual((await readdir('dist-cloudflare/fonts')).sort(), [
+  assert.deepEqual((await readdir('dist/fonts')).sort(), [
     'outfit-latin-ext-wght-normal.woff2',
     'outfit-latin-wght-normal.woff2',
   ]);

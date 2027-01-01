@@ -2,7 +2,7 @@
 .vscode/
 .DS_Store
 node_modules/
-dist-cloudflare/
+dist/
 .wrangler/
 .dev.vars*
 seed/*.sql

@@ -8,7 +8,7 @@ import { basename, extname, join } from 'node:path';
 import { transform } from 'esbuild';
 import { minify } from 'html-minifier-terser';
 
-const output = 'dist-cloudflare';
+const output = 'dist';
 
 await rm(output, { recursive: true, force: true });
 await cp('src', output, {
