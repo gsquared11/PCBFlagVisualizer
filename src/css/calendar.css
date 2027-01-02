@@ -102,11 +102,9 @@
 .calendar-day.purple-flag     { background: var(--f-purple); }
 .calendar-day.green-flag,
 .calendar-day.yellow-flag,
-.calendar-day.no-flag,
 .calendar-day.unknown-flag    { color: var(--on-flag-light); }
 .calendar-day.green-flag      { background: var(--f-green); }
 .calendar-day.yellow-flag     { background: var(--f-yellow); }
-.calendar-day.no-flag,
 .calendar-day.unknown-flag    { background: var(--f-none); }
 .calendar-day.red-over-purple-flag    { background-image: linear-gradient(180deg, var(--f-red) var(--split), var(--f-purple) var(--split)); }
 .calendar-day.yellow-over-purple-flag { background-image: linear-gradient(180deg, var(--f-yellow) var(--split), var(--f-purple) var(--split)); }
@@ -191,7 +189,7 @@
   white-space: nowrap;
 }
 .day-band .double-red-flag { background: var(--f-double-red); }
-.day-band :is(.green-flag, .yellow-flag, .no-flag, .unknown-flag) { color: var(--on-flag-light); }
+.day-band :is(.green-flag, .yellow-flag, .unknown-flag) { color: var(--on-flag-light); }
 
 .day-chance {
   display: flex;

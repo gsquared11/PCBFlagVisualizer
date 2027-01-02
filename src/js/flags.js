@@ -2,13 +2,6 @@ import { titleCase } from "./format.js";
 
 // `colors` has two when two flags fly on one pole, top first. Keep them in step with css/base.css.
 export const FLAGS = {
-  "no flag": {
-    label: "No Flag",
-    className: "no-flag",
-    colors: ["#6f879e"],
-    severity: 0,
-    hazard: "Check the posted flags",
-  },
   "green flag": {
     label: "Green Flag",
     className: "green-flag",

@@ -3,8 +3,8 @@
 // Readings are stored, and every API response reports instants, as ISO 8601
 // UTC with whole seconds and a Z suffix: 2025-03-09T08:00:00Z. Requests name
 // time ranges the same way. The API never formats or buckets local time; the
-// frontend shows US Central time (America/Chicago) and turns a Central day or
-// month into the UTC range it asks for.
+// frontend shows US Central time (America/Chicago) and turns a Central day
+// into the UTC range it asks for.
 
 import { HttpError } from "./http";
 

@@ -5,7 +5,7 @@ const READINGS = [
   reading("2025-03-01T00:00:00Z", "Yellow Flag"),
   reading("2025-03-01T04:00:00Z", "Red Flag"),
   reading("2025-03-01T08:00:00Z", "Double Red Flag"),
-  reading("2025-03-01T12:00:00Z", "No Flag"),
+  reading("2025-03-01T12:00:00Z", "Yellow Over Purple Flag"),
   reading("2025-03-01T12:00:01Z", "Red Over Purple Flag"), // one second later
 ];
 
@@ -26,7 +26,7 @@ describe("/api/table-data", () => {
 
   it("pages with limit and offset", async () => {
     const first = await apiJson("/api/table-data?limit=2&offset=0");
-    expect(first.body.data.map((row: any) => row.flag_type)).toEqual(["Red Over Purple Flag", "No Flag"]);
+    expect(first.body.data.map((row: any) => row.flag_type)).toEqual(["Red Over Purple Flag", "Yellow Over Purple Flag"]);
     expect(first.body.pagination).toEqual({ total_rows: 5, limit: 2, offset: 0, next_offset: 2 });
 
     const middle = await apiJson("/api/table-data?limit=2&offset=2");

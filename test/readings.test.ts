@@ -32,7 +32,7 @@ beforeAll(async () => {
 
 const instants = (rows: { date_time: string }[]) => rows.map((row) => row.date_time);
 
-// The UTC ranges the frontend sends for a Central day.
+// The UTC ranges of two Central days.
 const SPRING_DAY = "from=2025-03-09T06:00:00Z&to=2025-03-10T05:00:00Z"; // 23 hours
 const FALL_DAY = "from=2025-11-02T05:00:00Z&to=2025-11-03T06:00:00Z"; // 25 hours
 

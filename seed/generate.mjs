@@ -12,14 +12,12 @@
 // - ids in insertion order, not time order: 2025-07-26 to 2025-08-17 was
 //   backfilled after the 2025-09-06T16:00Z reading, and some ids were never
 //   used;
-// - every label the scraper stores, plus No Flag, which the viewer accepts but
-//   the scraper never stores;
+// - every label the scraper stores;
 // - extra readings either side of Central midnight, just before the skipped
 //   hour and in both passes of the repeated hour, for every DST change with
 //   data (2025 and 2026).
 
 export const FLAG_TYPES = [
-  "No Flag",
   "Yellow Flag",
   "Yellow Over Purple Flag",
   "Red Flag",
@@ -28,7 +26,7 @@ export const FLAG_TYPES = [
 ];
 
 // Relative frequency of each flag after a change.
-const WEIGHTS = [1, 14, 2, 5, 1, 2];
+const WEIGHTS = [14, 2, 5, 1, 2];
 
 const FIRST_READING = "2024-09-15T17:58:00Z";
 const MANUAL_RUNS_UNTIL = "2024-10-07T00:00:00Z";
@@ -65,7 +63,7 @@ export const DST_BOUNDARY_READINGS = [
   ["2025-03-10T04:59:59Z", "Double Red Flag"], // 23:59:59 CDT, last second of 9 March
   ["2025-03-10T05:00:00Z", "Yellow Over Purple Flag"], // 00:00:00 CDT, 10 March
   // 2025-11-02, fall back at 07:00Z. The day runs 05:00Z to 06:00Z next day (25 hours).
-  ["2025-11-02T04:59:59Z", "No Flag"], // 23:59:59 CDT, still 1 November
+  ["2025-11-02T04:59:59Z", "Double Red Flag"], // 23:59:59 CDT, still 1 November
   ["2025-11-02T05:00:00Z", "Yellow Flag"], // 00:00:00 CDT
   ["2025-11-02T06:30:00Z", "Red Flag"], // 01:30 CDT, first pass through the repeated hour
   ["2025-11-02T07:30:00Z", "Double Red Flag"], // 01:30 CST, second pass
@@ -74,7 +72,7 @@ export const DST_BOUNDARY_READINGS = [
   // 2026-03-08, spring forward at 08:00Z.
   ["2026-03-08T06:00:00Z", "Yellow Over Purple Flag"],
   ["2026-03-08T07:59:59Z", "Double Red Flag"],
-  ["2026-03-09T04:59:59Z", "No Flag"],
+  ["2026-03-09T04:59:59Z", "Yellow Flag"],
   // 2026-11-01, fall back at 07:00Z.
   ["2026-11-01T05:00:00Z", "Red Over Purple Flag"],
   ["2026-11-01T06:30:00Z", "Yellow Flag"],
