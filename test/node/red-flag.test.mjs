@@ -80,7 +80,7 @@ test('days are counted by surf height and the surf flag they ended on', () => {
     reading('2025-12-01', '20', 'Red Over Purple Flag'),
     reading('2025-12-02', '20', 'Yellow Over Purple Flag'),
     reading('2025-12-03', '20', 'Double Red Flag'),
-    reading('2025-12-04', '20', 'No Flag'),
+    reading('2025-12-04', '20', 'Green Flag'), // not on the chart
     reading('2025-12-05', '20', 'Red Flag'), // no surf that day
   ]);
   const bands = flagsBySurf(history, ahead([1, 0.9, 6, 2], '2025-12-01'));

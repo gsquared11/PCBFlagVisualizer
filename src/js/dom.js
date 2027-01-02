@@ -40,7 +40,7 @@ export function figure(name, label, value) {
   return h("span.figure", { title: label }, icon(name), h("span.sr-only", `${label}: `), h("strong", value));
 }
 
-export const shortLabel = (flag) => (flag.label === "No Flag" ? flag.label : flag.label.replace(" Flag", ""));
+export const shortLabel = (flag) => flag.label.replace(" Flag", "");
 
 export function flagKeyNode(flag, detail, onClick) {
   return h(

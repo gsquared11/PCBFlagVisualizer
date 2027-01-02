@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
-import { FLAGS } from '../../src/js/flags.js';
+import { FLAGS, UNKNOWN_FLAG } from '../../src/js/flags.js';
 
 const css = (await Promise.all(['base', 'scene'].map((name) => readFile(`src/css/${name}.css`, 'utf8')))).join('\n');
 const page = await readFile('src/index.html', 'utf8');
@@ -36,9 +36,9 @@ test('the tab reads "<page> | g²", with this site\'s own icon', () => {
 test('the flag colors in the styles match the ones the scripts draw with', () => {
   const color = (name) => css.match(new RegExp(`--f-${name}: +(#[0-9a-f]{6});`))[1];
   const [red, purple, yellow] = ['red', 'purple', 'yellow'].map(color);
-  const colors = Object.fromEntries(Object.values(FLAGS).map((flag) => [flag.className, flag.colors]));
+  const colors = Object.fromEntries([UNKNOWN_FLAG, ...Object.values(FLAGS)].map((flag) => [flag.className, flag.colors]));
   assert.deepEqual(colors, {
-    'no-flag': [color('none')],
+    'unknown-flag': [color('none')],
     'green-flag': [color('green')],
     'yellow-flag': [yellow],
     'red-flag': [red],
