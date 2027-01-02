@@ -5,19 +5,26 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: changelog-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
+# No concurrency group. Opening a labeled PR starts two runs, and a canceled one can block the merge because
+# metadata is a required check.
 jobs:
   metadata:
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    permissions:
+      pull-requests: read
     steps:
       - name: Check agent identity, label and conventional PR title
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        # Read the PR as it is now. The event was recorded before a label that is added right after opening, and a
+        # re-run gets the same event.
         run: |
+          export PR_FILE="$RUNNER_TEMP/pull.json"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$PR_FILE"
           node <<'JS'
-          const {pull_request: pr} = JSON.parse(require('node:fs').readFileSync(process.env.GITHUB_EVENT_PATH))
+          const pr = JSON.parse(require('node:fs').readFileSync(process.env.PR_FILE))
           const labels = pr.labels.map(l => l.name).filter(s => /^agent(?:$|:)/i.test(s))
           const ref = pr.head.ref.toLowerCase()
           const named = /^agent\/([^/]+)\/.+/.exec(ref)
