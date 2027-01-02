@@ -18,6 +18,8 @@ const sideBySide = window.matchMedia("(min-width: 1040px)"); // As in calendar.c
 
 let selectedDate = todayAtBeach();
 
+document.getElementById("year").textContent = new Date().getFullYear();
+
 document.addEventListener("DOMContentLoaded", init);
 
 async function init() {
